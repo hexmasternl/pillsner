@@ -450,6 +450,36 @@ class DoseDaoTest {
     }
 
     @Test
+    fun deletingHistoryBeforeACutoff_dropsThePurgedDosesDraws_andLeavesTheBatchAsItIs() = runBlocking {
+        val id = medications.add(medication())
+        val old = morning.minusSeconds(400L * 86_400)
+        doses.insertPlanned(listOf(planned(id, old), planned(id, morning)), plannedAt = plannedBeforeDue)
+        val (oldDose, recentDose) = doses.pending()
+        database.stockBatchDao().insert(
+            StockBatchEntity(
+                medicationId = id.value,
+                remainingValue = BigDecimal("920"),
+                remainingUnit = DoseUnit.MILLIGRAM.name,
+                strengthPerUnit = BigDecimal.ONE,
+                expiryDate = LocalDate.of(2027, 6, 30),
+                addedAt = old,
+            ),
+        )
+        val batchId = database.stockBatchDao().batches(id.value).single().id
+        database.stockDrawDao().insert(
+            listOf(oldDose.id, recentDose.id).map {
+                StockDrawEntity(it.value, batchId, BigDecimal("40"), DoseUnit.MILLIGRAM.name)
+            },
+        )
+
+        doses.deleteHistoryBefore(cutoff = morning.minusSeconds(86_400))
+
+        assertTrue("No draw outlives its dose", database.stockDrawDao().drawsFor(oldDose.id.value).isEmpty())
+        assertEquals(1, database.stockDrawDao().drawsFor(recentDose.id.value).size)
+        assertEquals("A purge is not a correction", BigDecimal("920"), database.stockBatchDao().get(batchId)?.remainingValue)
+    }
+
+    @Test
     fun deletingHistoryBeforeACutoff_isANoOpWhenNothingQualifies() = runBlocking {
         val id = medications.add(medication())
         doses.insertPlanned(listOf(planned(id, morning)), plannedAt = plannedBeforeDue)

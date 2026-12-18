@@ -2,7 +2,7 @@
 
 ## 1. Failing tests first
 
-- [ ] 1.1 Write the failing unit tests that show the reported problem: in a new `CorrectIntakeTest` (`src/app/src/test/.../domain/intake/`), a missed dose corrected with "I took it" ends up taken at its scheduled moment, and a taken dose corrected with "I didn't take it" ends up skipped. Use made-up medicine names. Verify they fail on `development` because no correction path exists (compile failure against a stubbed `CorrectIntake` that does nothing counts).
+- [x] 1.1 Write the failing unit tests that show the reported problem: in a new `CorrectIntakeTest` (`src/app/src/test/.../domain/intake/`), a missed dose corrected with "I took it" ends up taken at its scheduled moment, and a taken dose corrected with "I didn't take it" ends up skipped. Use made-up medicine names. Verify they fail on `development` because no correction path exists (compile failure against a stubbed `CorrectIntake` that does nothing counts).
 
 ## 2. Schema: corrected marker and stock draws (room-schema-change skill)
 

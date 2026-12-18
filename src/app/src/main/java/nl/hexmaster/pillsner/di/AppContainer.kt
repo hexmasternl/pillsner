@@ -172,7 +172,7 @@ class AppContainer(
     // --- Stock tracking (medicine-stock-tracking) -------------------------------------------
 
     val stockBatchRepository: StockBatchRepository =
-        stockBatchRepository ?: RoomStockBatchRepository(database.stockBatchDao())
+        stockBatchRepository ?: RoomStockBatchRepository(database.stockBatchDao(), database.stockDrawDao())
 
     val stockWarningQueue: StockWarningQueue =
         stockWarningQueue ?: DataStoreStockWarningQueue(applicationContext)

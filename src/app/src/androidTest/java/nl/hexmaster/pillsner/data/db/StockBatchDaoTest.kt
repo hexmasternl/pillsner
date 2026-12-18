@@ -44,7 +44,7 @@ class StockBatchDaoTest {
         val context: Context = ApplicationProvider.getApplicationContext()
         database = Room.inMemoryDatabaseBuilder(context, PillsnerDatabase::class.java).build()
         medications = RoomMedicationRepository(database.medicationDao())
-        batches = RoomStockBatchRepository(database.stockBatchDao())
+        batches = RoomStockBatchRepository(database.stockBatchDao(), database.stockDrawDao())
     }
 
     @After

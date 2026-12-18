@@ -9,11 +9,14 @@ import nl.hexmaster.pillsner.data.InMemoryMedicationRepository
 import nl.hexmaster.pillsner.data.InMemoryTransactionRunner
 import nl.hexmaster.pillsner.data.stock.InMemoryStockBatchRepository
 import nl.hexmaster.pillsner.data.stock.InMemoryStockWarningQueue
+import nl.hexmaster.pillsner.domain.model.DoseId
 import nl.hexmaster.pillsner.domain.model.DoseUnit
 import nl.hexmaster.pillsner.domain.model.LowStockAcknowledgement
+import nl.hexmaster.pillsner.domain.model.MedicationId
 import nl.hexmaster.pillsner.domain.model.Quantity
 import nl.hexmaster.pillsner.domain.model.Schedule
 import nl.hexmaster.pillsner.domain.model.TestFixtures
+import nl.hexmaster.pillsner.domain.repository.BatchDraw
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -30,7 +33,15 @@ class ConsumeStockOnTakenTest {
     private val batches = InMemoryStockBatchRepository()
     private val queue = InMemoryStockWarningQueue()
     private val evaluate = EvaluateStockWarning(medications, batches, ProjectWeeklyUsage(), clock)
-    private val consume = ConsumeStockOnTaken(batches, medications, queue, evaluate)
+    private val consumeStock = ConsumeStockOnTaken(batches, medications, queue, evaluate)
+    private var nextDoseId = 1L
+
+    /** One take of a fresh dose, as every surface that answers taken does it. */
+    private suspend fun consume(medicationId: MedicationId, amount: Quantity): DoseId {
+        val doseId = DoseId(nextDoseId++)
+        consumeStock(doseId, medicationId, amount)
+        return doseId
+    }
     private val addStockBatch = AddStockBatch(batches, medications, InMemoryTransactionRunner(), clock)
 
     private val scheduledMedication = TestFixtures.medication(
@@ -252,6 +263,56 @@ class ConsumeStockOnTakenTest {
         consume(mlMedication.id, Quantity.of("15", DoseUnit.MILLILITRE))
 
         assertEquals(java.math.BigDecimal("285"), batches.batches(mlMedication.id).single().remaining)
+    }
+
+    // --- What a take drew (intake-correction, design D4) ------------------------------------
+
+    @Test
+    fun `a take records what each batch gave, against its dose`() = runBlocking {
+        medications.upsert(scheduledMedication)
+        addStockBatch(scheduledMedication.id, Quantity.of("1", DoseUnit.TABLET), java.math.BigDecimal.ONE, java.time.LocalDate.of(2026, 12, 31))
+        addStockBatch(scheduledMedication.id, Quantity.of("30", DoseUnit.TABLET), java.math.BigDecimal.ONE, java.time.LocalDate.of(2027, 6, 30))
+        val (sooner, later) = batches.batches(scheduledMedication.id).sortedBy { it.expiryDate }
+
+        val doseId = consume(scheduledMedication.id, Quantity.of("2", DoseUnit.TABLET))
+
+        assertEquals(
+            listOf(
+                BatchDraw(sooner.id, java.math.BigDecimal("1"), DoseUnit.TABLET),
+                BatchDraw(later.id, java.math.BigDecimal("1"), DoseUnit.TABLET),
+            ),
+            batches.drawsOf(doseId),
+        )
+    }
+
+    @Test
+    fun `a whole-pill round-up is recorded as the whole pill`() = runBlocking {
+        val mgMedication = TestFixtures.medication(id = 2, defaultDose = TestFixtures.mg40)
+        medications.upsert(mgMedication)
+        addStockBatch(mgMedication.id, Quantity.of("20", DoseUnit.TABLET), java.math.BigDecimal("50"), java.time.LocalDate.of(2027, 1, 1))
+
+        val doseId = consume(mgMedication.id, TestFixtures.mg40)
+
+        assertEquals(java.math.BigDecimal("1"), batches.drawsOf(doseId).single().amount)
+    }
+
+    @Test
+    fun `a medicine with no stock records no draws`() = runBlocking {
+        medications.upsert(scheduledMedication)
+
+        val doseId = consume(scheduledMedication.id, TestFixtures.oneTablet)
+
+        assertTrue(batches.drawsOf(doseId).isEmpty())
+    }
+
+    @Test
+    fun `a dose whose unit does not match the stock records no draws`() = runBlocking {
+        medications.upsert(scheduledMedication)
+        addStockBatch(scheduledMedication.id, Quantity.of("10", DoseUnit.TABLET), java.math.BigDecimal.ONE, java.time.LocalDate.of(2027, 1, 1))
+
+        val doseId = consume(scheduledMedication.id, Quantity.of("1", DoseUnit.MILLIGRAM))
+
+        assertTrue(batches.drawsOf(doseId).isEmpty())
     }
 
     // --- Removing a stock batch -------------------------------------------------------------

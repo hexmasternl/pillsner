@@ -74,7 +74,7 @@ class AnswerDose(
             val current = doseRepository.get(id)
             if (current == null || !current.isPending) return@inTransaction false
             recordIntake(id, IntakeOutcome.TAKEN)
-            stockEffect = consumeStockOnTaken.deduct(current.medicationId, current.amount)
+            stockEffect = consumeStockOnTaken.deduct(id, current.medicationId, current.amount)
             true
         }
         stockEffect?.let { consumeStockOnTaken.flagWarning(it) }

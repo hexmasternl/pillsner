@@ -194,7 +194,7 @@ class BottomNavigationInsetsTest {
             activity,
             medicationRepository = RoomMedicationRepository(database.medicationDao()),
             doseRepository = RoomDoseRepository(database.doseDao()),
-            stockBatchRepository = RoomStockBatchRepository(database.stockBatchDao()),
+            stockBatchRepository = RoomStockBatchRepository(database.stockBatchDao(), database.stockDrawDao()),
         )
         runBlocking { container.seed() }
         val appLockViewModel =

@@ -91,7 +91,10 @@ The issue asks for a button on the medicine details screen that opens a 14-day l
 
 **Why separate:** `AnswerDose`'s "first answer wins" is the right rule for reminders, the watch bridge and the future widget, and must stay so. Correction is a deliberate, guarded edit with its own rules.
 
-**Side effects:** no `onAnswered`, no reminder wake, no notification cancel and no wear publication. A dose with an outcome has no notification, alarm or wear presence. A stock change reaches the watch at its next publication, as after adding stock. Tests prove this with fakes for the alarm scheduler, the notifier and the wear publisher that record zero interactions.
+**Side effects:** no `onAnswered`, no reminder wake, no notification cancel and no wear publication. A dose with an outcome has no notification, alarm or wear presence. A stock change reaches the watch at its next publication, as after adding stock.
+
+- **Wear publisher:** the doses store re-emits the unchanged pending list on any write to `doses`, including a correction, and `DoseSyncPublisher` published on every emission. It now publishes only a pending list that differs from the last one it published. A test starts the real publisher against a recording `SyncTarget` and shows that a correction in either direction publishes nothing.
+- **Alarm scheduler and notifier:** `ReminderAlarmScheduler` and `ReminderNotifier` are concrete, `Context`-backed classes with no interface, so a unit test cannot fake them without a refactor outside this change. They are reached only through a coordinator wake. The coordinator wakes on its own only when the medicines change, and an answer's wake comes through `AnswerDose.onAnswered`. `CorrectIntake` has no such callback, and the test shows that the medicines stream does not emit during a correction.
 
 **Logging:** the correction path logs only ids, outcomes and counts, never a medicine name, an amount or a stock figure, at info level or above.
 

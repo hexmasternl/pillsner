@@ -61,6 +61,15 @@
   - `ReminderHistoryPurgeTest#aRefreshsOwnNewInsertsCannotBeUsedAsTheFloorForTheSameWakesPurge` (date-dependent).
   - The first test in each of `PillsnerAppNavigationTest`, `DoseDetailNavigationTest`, `DeadDestinationTest`, `MedicineHistoryNavigationTest`, `MedicationDetailsFlowTest` and `MedicationFormFlowTest` ("No compose hierarchies found": the notification-permission dialog covers a fresh install).
 - Flaky, not related to this change: `MedicationFormInsetsTest#keyboardOpen_saveSitsRightAboveTheKeyboard` failed once and passed when re-run unchanged.
+### Version review of 27 November 2026
+
+| Component | Was | Now | Reason |
+|---|---|---|---|
+| .NET SDK | 10.0 | 10.0 and 11.0 side by side | .NET 11 is released and repositories that target `net11.0` could not build (change `worker-image-dotnet-11`). 10.0 stays: LTS, the workers' runtime, and `global.json` pins on 10.x. 11.0 comes from Canonical's .NET backports PPA, the only Ubuntu 24.04 source. |
+| `dotnet-ef` tool | `10.*` | `11.*` | Matches the newest SDK major. |
+
+- Review fixes (4ee1089, 7d7d3ec): unit tests pass (app 856, wear 37, shared 7), and lint has 0 errors. `MedicineHistoryScreenTest` passes 27 of 27, including both 2x font-scale tests. It was run with an on-device `am instrument`, because something on the host kept restarting adb and cut off the Gradle connected runs.
+- Review: app critic round 1 found 2 Majors and 1 Minor, all fixed; round 2 says ship. Wear critic round 1 found 1 Minor, fixed. Play critic: not needed (no Play trigger).
 - Room: pass. `VERSION = 7`, `MIGRATION_6_7` is in `Migrations.ALL`, and `schemas/.../7.json` is committed. The migration test passes, and destructive fallback is not used in main code.
 - Website: pass. `hugo --minify --panicOnWarning` builds clean, and the tracking.md and faq.md structure is the same in all six locales.
 - Not run:

@@ -550,6 +550,7 @@ class AppContainer(
                 doseRepository = this@AppContainer.doseRepository,
                 summarise = summariseUsageHistory,
                 summariseTimeDeviation = summariseTimeDeviation,
+                correctIntake = correctIntakeUseCase,
                 savedStateHandle = createSavedStateHandle(),
                 clock = clock,
             )

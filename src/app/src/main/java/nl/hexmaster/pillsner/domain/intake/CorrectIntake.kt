@@ -12,13 +12,17 @@ import nl.hexmaster.pillsner.domain.repository.TransactionRunner
 import nl.hexmaster.pillsner.domain.stock.ConsumeStockOnTaken
 import nl.hexmaster.pillsner.domain.stock.TakenStockEffect
 
-/** The two plain answers the correction sheet offers (`intake-correction`, design D2). */
-enum class CorrectionChoice {
+/**
+ * The two plain answers the correction sheet offers (`intake-correction`, design D2).
+ *
+ * @property outcome what the answer records.
+ */
+enum class CorrectionChoice(val outcome: IntakeOutcome) {
     /** Records taken, at the dose's scheduled moment. */
-    TOOK_IT,
+    TOOK_IT(IntakeOutcome.TAKEN),
 
     /** Records skipped, never missed: the user has answered, even if late. */
-    DID_NOT_TAKE_IT,
+    DID_NOT_TAKE_IT(IntakeOutcome.SKIPPED),
 }
 
 /** What a correction did. */
@@ -104,7 +108,7 @@ class CorrectIntake(
         val result = transactionRunner.inTransaction {
             val now = clock.instant()
             val dose = doseRepository.get(doseId)
-            val outcome = outcomeFor(choice)
+            val outcome = choice.outcome
             when {
                 dose == null || dose.intake?.outcome != expected -> CorrectionResult.Changed
                 !isCorrectable(dose, openedAt, now) -> CorrectionResult.Changed
@@ -135,10 +139,5 @@ class CorrectIntake(
         if (from == IntakeOutcome.TAKEN) stockBatchRepository.returnDraws(dose.id)
         if (to != IntakeOutcome.TAKEN) return null
         return consumeStockOnTaken.deduct(dose.id, dose.medicationId, dose.amount)
-    }
-
-    private fun outcomeFor(choice: CorrectionChoice): IntakeOutcome = when (choice) {
-        CorrectionChoice.TOOK_IT -> IntakeOutcome.TAKEN
-        CorrectionChoice.DID_NOT_TAKE_IT -> IntakeOutcome.SKIPPED
     }
 }

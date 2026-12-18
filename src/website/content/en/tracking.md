@@ -33,6 +33,13 @@ params:
         - "A timing chart shows how far from the scheduled time you took your doses, on average: lower is better"
         - "A rolling year of doses kept on your device; older ones are removed automatically"
         - "Useful to bring to an appointment, without sending anything anywhere"
+    - heading: "Putting a wrong answer right"
+      body: "Tapped the wrong answer, or took a dose without answering in time? Usage history lists your doses from the last 14 days, newest first, with what was recorded and when you took each one. Tap a dose to change its outcome to I took it or I didn't take it."
+      points:
+        - "Each dose shows the time you took it and how early or late that was, or on time"
+        - "Doses from the last 14 days can be changed; a dose you have not answered yet is answered from its reminder"
+        - "A changed dose is marked as corrected, and stock is put back or taken off to match"
+        - "A dose corrected to taken counts as taken, but not in the timing chart, because when you took it was never recorded"
     - heading: "It stays yours"
       body: "Your intake history never leaves your phone. There is no account and no cloud copy, and no one else can see it."
       link:

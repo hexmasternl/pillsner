@@ -22,11 +22,15 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
@@ -41,7 +45,9 @@ import androidx.compose.ui.tooling.preview.PreviewLightDark
 import java.text.NumberFormat
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import kotlinx.coroutines.launch
 import nl.hexmaster.pillsner.R
+import nl.hexmaster.pillsner.domain.intake.CorrectionChoice
 import nl.hexmaster.pillsner.domain.model.DoseId
 import nl.hexmaster.pillsner.domain.model.TimeDeviationHistory
 import nl.hexmaster.pillsner.domain.model.UsageHistory
@@ -82,12 +88,33 @@ fun MedicineHistoryScreen(
     uiState: MedicineHistoryUiState,
     onPeriodSelected: (UsagePeriod) -> Unit,
     onDoseSelected: (DoseId) -> Unit,
+    onCorrectionChoiceSelected: (CorrectionChoice) -> Unit,
+    onCorrectionSaved: () -> Unit,
+    onCorrectionDismissed: () -> Unit,
+    onMessageShown: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val snackbarHostState = remember { SnackbarHostState() }
+    MessageSnackbar(
+        message = uiState.message,
+        snackbarHostState = snackbarHostState,
+        onMessageShown = onMessageShown,
+    )
+
+    uiState.correctionSheet?.let { sheet ->
+        CorrectionSheet(
+            state = sheet,
+            onChoiceSelected = onCorrectionChoiceSelected,
+            onSave = onCorrectionSaved,
+            onDismiss = onCorrectionDismissed,
+        )
+    }
+
     Scaffold(
         modifier = modifier.fillMaxSize(),
         containerColor = MaterialTheme.colorScheme.surface,
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = {
@@ -169,6 +196,29 @@ fun MedicineHistoryScreen(
 
                 RecentDosesSection(rows = uiState.recentDoses, onDoseSelected = onDoseSelected)
             }
+        }
+    }
+}
+
+/**
+ * Shows [message] once and reports it shown. The snackbar runs in a scope of its own, so clearing
+ * the message in state does not cancel the snackbar that is on screen.
+ */
+@Composable
+private fun MessageSnackbar(
+    message: MedicineHistoryMessage?,
+    snackbarHostState: SnackbarHostState,
+    onMessageShown: () -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    val text = when (message) {
+        MedicineHistoryMessage.DoseUpdatedInTheMeantime -> stringResource(R.string.usage_history_correction_changed)
+        null -> null
+    }
+    LaunchedEffect(message) {
+        if (text != null) {
+            scope.launch { snackbarHostState.showSnackbar(text) }
+            onMessageShown()
         }
     }
 }
@@ -397,6 +447,10 @@ private fun MedicineHistoryFullWeekPreview() {
             ),
             onPeriodSelected = {},
             onDoseSelected = {},
+            onCorrectionChoiceSelected = {},
+            onCorrectionSaved = {},
+            onCorrectionDismissed = {},
+            onMessageShown = {},
             onBack = {},
         )
     }
@@ -416,6 +470,10 @@ private fun MedicineHistorySparseThreeMonthsPreview() {
             ),
             onPeriodSelected = {},
             onDoseSelected = {},
+            onCorrectionChoiceSelected = {},
+            onCorrectionSaved = {},
+            onCorrectionDismissed = {},
+            onMessageShown = {},
             onBack = {},
         )
     }
@@ -434,6 +492,10 @@ private fun MedicineHistoryEmptyPreview() {
             ),
             onPeriodSelected = {},
             onDoseSelected = {},
+            onCorrectionChoiceSelected = {},
+            onCorrectionSaved = {},
+            onCorrectionDismissed = {},
+            onMessageShown = {},
             onBack = {},
         )
     }

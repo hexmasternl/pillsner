@@ -13,6 +13,9 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -23,6 +26,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import java.text.NumberFormat
 import java.time.Clock
@@ -37,6 +41,7 @@ import java.time.format.FormatStyle
 import java.util.Locale
 import nl.hexmaster.pillsner.domain.history.SummariseTimeDeviation
 import nl.hexmaster.pillsner.domain.history.SummariseUsageHistory
+import nl.hexmaster.pillsner.domain.intake.CorrectionChoice
 import nl.hexmaster.pillsner.domain.model.Dose
 import nl.hexmaster.pillsner.domain.model.DoseId
 import nl.hexmaster.pillsner.domain.model.DoseUnit
@@ -377,6 +382,80 @@ class MedicineHistoryScreenTest {
         composeRule.onAllNodesWithTag(recentRow(6)).assertCountEquals(0)
     }
 
+    // --- Correction sheet (intake-correction) --------------------------------------------
+
+    @Test
+    fun correctingASkippedDoseToTakenUpdatesTheRowAndTheFigures() {
+        showScreen(
+            doses = listOf(
+                dose(1, at(today.minusDays(4)), IntakeOutcome.TAKEN),
+                dose(2, at(today.minusDays(2)), IntakeOutcome.SKIPPED),
+            ),
+        )
+        composeRule.onNodeWithText(percent.format(0.5)).assertIsDisplayed()
+
+        composeRule.onNodeWithTag(recentRow(2)).performScrollTo().performClick()
+
+        composeRule.onNodeWithTag(CorrectionSheetTestTags.SHEET).assertIsDisplayed()
+        composeRule.onNodeWithText("Did you take this dose?").assertIsDisplayed()
+        composeRule.onNodeWithTag(option(CorrectionChoice.DID_NOT_TAKE_IT)).assertIsSelected()
+        composeRule.onNodeWithTag(option(CorrectionChoice.TOOK_IT)).assertIsNotSelected()
+        composeRule.onNodeWithTag(CorrectionSheetTestTags.SAVE).assertIsNotEnabled()
+
+        composeRule.onNodeWithTag(option(CorrectionChoice.TOOK_IT)).performClick()
+        composeRule.onNodeWithTag(option(CorrectionChoice.TOOK_IT)).assertIsSelected()
+        composeRule.onNodeWithTag(CorrectionSheetTestTags.SAVE).assertIsEnabled().performClick()
+
+        composeRule.onAllNodesWithTag(CorrectionSheetTestTags.SHEET).assertCountEquals(0)
+        composeRule.onNodeWithTag(recentRow(2))
+            .performScrollTo()
+            .assert(
+                hasContentDescription("${scheduledText(today.minusDays(2))}, 40 mg, Taken, Outcome corrected"),
+            )
+        // Two of two taken now, without leaving the screen.
+        composeRule.onNodeWithText(percent.format(1.0)).performScrollTo().assertIsDisplayed()
+        composeRule.onAllNodesWithTag(row(UsageCategory.SKIPPED)).assertCountEquals(0)
+    }
+
+    @Test
+    fun dismissingTheSheetLeavesTheOutcome() {
+        showScreen(doses = listOf(dose(1, at(today.minusDays(2)), IntakeOutcome.SKIPPED)))
+
+        composeRule.onNodeWithTag(recentRow(1)).performScrollTo().performClick()
+        composeRule.onNodeWithTag(option(CorrectionChoice.TOOK_IT)).performClick()
+        Espresso.pressBack()
+
+        composeRule.onAllNodesWithTag(CorrectionSheetTestTags.SHEET).assertCountEquals(0)
+        composeRule.onNodeWithTag(recentRow(1))
+            .performScrollTo()
+            .assert(hasContentDescription("${scheduledText(today.minusDays(2))}, 40 mg, Skipped"))
+    }
+
+    @Test
+    fun aMissedDoseOpensWithNoChoiceAndSaveDisabled() {
+        showScreen(doses = listOf(dose(1, at(today.minusDays(2)), IntakeOutcome.MISSED)))
+
+        composeRule.onNodeWithTag(recentRow(1)).performScrollTo().performClick()
+
+        composeRule.onNodeWithTag(option(CorrectionChoice.TOOK_IT)).assertIsNotSelected()
+        composeRule.onNodeWithTag(option(CorrectionChoice.DID_NOT_TAKE_IT)).assertIsNotSelected()
+        composeRule.onNodeWithTag(CorrectionSheetTestTags.SAVE).assertIsNotEnabled()
+
+        composeRule.onNodeWithTag(option(CorrectionChoice.DID_NOT_TAKE_IT)).performClick()
+        composeRule.onNodeWithTag(CorrectionSheetTestTags.SAVE).assertIsEnabled()
+    }
+
+    @Test
+    fun theUpdatedInTheMeantimeMessageIsShownOnce() {
+        showScreen(
+            doses = threeTakenOfFourThisWeek(),
+            message = MedicineHistoryMessage.DoseUpdatedInTheMeantime,
+        )
+
+        composeRule.onNodeWithText("This dose was updated in the meantime.").assertIsDisplayed()
+        assertEquals(1, messagesShown)
+    }
+
     // --- Fixtures -------------------------------------------------------------------------
 
     /** Four doses this week: three taken, one missed. The first day of the window holds none. */
@@ -457,6 +536,8 @@ class MedicineHistoryScreenTest {
 
     private fun recentRow(id: Long) = RecentDosesTestTags.ROW_PREFIX + id
 
+    private fun option(choice: CorrectionChoice) = CorrectionSheetTestTags.OPTION_PREFIX + choice.name
+
     private val mediumDate: DateTimeFormatter =
         DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale)
     private val shortTime: DateTimeFormatter =
@@ -479,17 +560,35 @@ class MedicineHistoryScreenTest {
      * the view model does: one window per selection, summarised from the stored doses. The recent
      * doses are the same 14 days the view model reads, whatever the period.
      */
-    private fun showScreen(doses: List<Dose>, earliestRecordedAt: Instant? = null) {
+    private fun showScreen(
+        doses: List<Dose>,
+        earliestRecordedAt: Instant? = null,
+        message: MedicineHistoryMessage? = null,
+    ) {
         composeRule.setContent {
-            Screen(doses = doses, earliestRecordedAt = earliestRecordedAt)
+            Screen(initialDoses = doses, earliestRecordedAt = earliestRecordedAt, initialMessage = message)
         }
     }
 
+    /** How many times the screen reported its message shown. */
+    private var messagesShown = 0
+
+    /**
+     * Holds the doses and the sheet the way the view model does: a tap on an answered row opens
+     * the sheet with the current outcome preselected (none for missed), Save is enabled only for a
+     * change, and saving rewrites the dose as a correction, so the row and the figures re-read.
+     */
     @Composable
-    private fun Screen(doses: List<Dose>, earliestRecordedAt: Instant?) {
+    private fun Screen(initialDoses: List<Dose>, earliestRecordedAt: Instant?, initialMessage: MedicineHistoryMessage?) {
         var period by remember { mutableStateOf(UsagePeriod.WEEK) }
+        var doses by remember { mutableStateOf(initialDoses) }
+        var sheet by remember { mutableStateOf<CorrectionSheetUiState?>(null) }
+        var message by remember { mutableStateOf(initialMessage) }
         val windowStart = today.minusDays(13).atStartOfDay(amsterdam).toInstant()
-        val recent = doses.filter { it.scheduledAt >= windowStart && it.scheduledAt <= clock.instant() }
+        val recent = recentDoseRows(
+            doses.filter { it.scheduledAt >= windowStart && it.scheduledAt <= clock.instant() },
+            amsterdam,
+        )
 
         PillsnerTheme {
             MedicineHistoryScreen(
@@ -499,10 +598,43 @@ class MedicineHistoryScreenTest {
                     history = summarise(period, doses, earliestRecordedAt),
                     timeDeviation = summariseTimeDeviation(period, doses),
                     isLoading = false,
-                    recentDoses = recentDoseRows(recent, amsterdam),
+                    recentDoses = recent,
+                    correctionSheet = sheet,
+                    message = message,
                 ),
                 onPeriodSelected = { period = it },
-                onDoseSelected = { selectedDoses += it },
+                onDoseSelected = { id ->
+                    selectedDoses += id
+                    val row = recent.first { it.doseId == id }
+                    val outcome = row.outcome
+                    if (sheet == null && outcome != null) {
+                        sheet = CorrectionSheetUiState(
+                            dose = row,
+                            expected = outcome,
+                            choice = CorrectionChoice.entries.firstOrNull { it.outcome == outcome },
+                            isSaving = false,
+                            canSave = false,
+                        )
+                    }
+                },
+                onCorrectionChoiceSelected = { choice ->
+                    sheet = sheet?.let { it.copy(choice = choice, canSave = choice.outcome != it.expected) }
+                },
+                onCorrectionSaved = {
+                    val open = checkNotNull(sheet)
+                    val outcome = checkNotNull(open.choice).outcome
+                    doses = doses.map { dose ->
+                        if (dose.id != open.dose.doseId) return@map dose
+                        val recordedAt = if (outcome == IntakeOutcome.TAKEN) dose.scheduledAt else clock.instant()
+                        dose.copy(intake = Intake(outcome, recordedAt, correctedAt = clock.instant()))
+                    }
+                    sheet = null
+                },
+                onCorrectionDismissed = { sheet = null },
+                onMessageShown = {
+                    messagesShown++
+                    message = null
+                },
                 onBack = {},
             )
         }

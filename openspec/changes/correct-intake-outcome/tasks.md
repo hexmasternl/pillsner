@@ -40,7 +40,7 @@
 
 ## 5. Website
 
-- [ ] 5.1 Describe correcting a dose outcome on the website's usage-history/feature page and in the FAQ, in all six locales, through the `website-feature-sync` skill. Verify `hugo --minify --panicOnWarning` passes and every locale has the same structure as English.
+- [x] 5.1 Describe correcting a dose outcome on the website's usage-history/feature page and in the FAQ, in all six locales, through the `website-feature-sync` skill. Verify `hugo --minify --panicOnWarning` passes and every locale has the same structure as English.
 
 ## 6. Verification
 

@@ -44,7 +44,7 @@
 
 ## 6. Verification
 
-- [ ] 6.1 Run `verify-change`: unit tests, lint and assembly, plus instrumented tests through `emulator-tests` (the migration, DAO, history screen and safety set, since database and stock code changed). Record the result in this file's Verification section. Verify every listed check passes, and report any failure verbatim.
+- [x] 6.1 Run `verify-change`: unit tests, lint and assembly, plus instrumented tests through `emulator-tests` (the migration, DAO, history screen and safety set, since database and stock code changed). Record the result in this file's Verification section. Verify every listed check passes, and report any failure verbatim.
 
 ## Verification
 

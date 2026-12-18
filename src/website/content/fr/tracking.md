@@ -33,6 +33,13 @@ params:
         - "Un graphique de précision des horaires montre de combien, en moyenne, vos prises se sont écartées de l'heure prévue : moins, c'est mieux"
         - "Une année glissante de prises conservée sur votre appareil ; les plus anciennes sont supprimées automatiquement"
         - "Utile à apporter à un rendez-vous, sans rien envoyer où que ce soit"
+    - heading: "Corriger une mauvaise réponse"
+      body: "Vous avez touché la mauvaise réponse, ou pris votre médicament sans répondre à temps ? Historique d'utilisation liste vos prises des 14 derniers jours, les plus récentes d'abord, avec ce qui a été enregistré et l'heure à laquelle vous avez pris chacune. Touchez une prise pour changer son résultat en Je l'ai pris ou Je ne l'ai pas pris."
+      points:
+        - "Chaque prise indique l'heure à laquelle vous l'avez prise et son avance ou son retard, ou si elle était à l'heure"
+        - "Les prises des 14 derniers jours peuvent être modifiées ; pour une prise à laquelle vous n'avez pas encore répondu, répondez depuis sa notification"
+        - "Une prise modifiée est marquée comme corrigée, et le stock est remis ou déduit en conséquence"
+        - "Une prise corrigée en Je l'ai pris compte comme prise, mais pas dans le graphique de précision des horaires, car l'heure à laquelle vous l'avez prise n'a jamais été enregistrée"
     - heading: "Cela reste à vous"
       body: "Votre historique de prises ne quitte jamais votre téléphone. Il n'y a ni compte ni copie dans le cloud, et personne d'autre ne peut le voir."
       link:

@@ -33,6 +33,13 @@ params:
         - "Ein Diagramm zur Einnahmegenauigkeit zeigt, wie weit du im Schnitt von der geplanten Zeit abgewichen bist: weniger ist besser"
         - "Ein rollierendes Jahr an Dosen bleibt auf deinem Gerät; ältere werden automatisch entfernt"
         - "Nützlich, um sie zu einem Termin mitzubringen, ohne irgendetwas irgendwohin zu senden"
+    - heading: "Eine falsche Antwort richtigstellen"
+      body: "Auf die falsche Antwort getippt oder eine Dosis genommen, ohne rechtzeitig zu antworten? Der Nutzungsverlauf listet deine Dosen der letzten 14 Tage auf, die neuesten zuerst, mit dem, was erfasst wurde, und wann du jede genommen hast. Tippe auf eine Dosis, um ihr Ergebnis auf Eingenommen oder Nicht eingenommen zu ändern."
+      points:
+        - "Jede Dosis zeigt, wann du sie genommen hast und wie viel zu früh oder zu spät das war, oder pünktlich"
+        - "Dosen der letzten 14 Tage lassen sich ändern; eine Dosis, die du noch nicht beantwortet hast, beantwortest du über ihre Benachrichtigung"
+        - "Eine geänderte Dosis wird als korrigiert markiert, und der Vorrat wird passend zurückgebucht oder abgezogen"
+        - "Eine auf Eingenommen korrigierte Dosis zählt als genommen, aber nicht im Diagramm zur Einnahmegenauigkeit, weil nie erfasst wurde, wann du sie genommen hast"
     - heading: "Es bleibt deins"
       body: "Dein Einnahmeverlauf verlässt nie dein Handy. Es gibt kein Konto und keine Cloud-Kopie, und niemand sonst kann ihn sehen."
       link:

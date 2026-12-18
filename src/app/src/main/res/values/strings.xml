@@ -535,6 +535,64 @@
     <string name="usage_history_timing_bar_day_empty">%1$s, no doses recorded taken</string>
     <!-- %1$s: the day the week starts on. -->
     <string name="usage_history_timing_bar_week_empty">Week of %1$s, no doses recorded taken</string>
+    <!-- Replaces usage_history_timing_bar_day_empty (correct-intake-outcome): a day whose only
+         dose was corrected to taken has no taken time, but a dose was taken. %1$s: the day. -->
+    <string name="usage_history_timing_bar_day_no_taken_time">%1$s, no dose with a recorded taken time</string>
+    <!-- Replaces usage_history_timing_bar_week_empty. %1$s: the day the week starts on. -->
+    <string name="usage_history_timing_bar_week_no_taken_time">Week of %1$s, no dose with a recorded taken time</string>
+
+    <!-- Usage history: Recent doses and the correction sheet (correct-intake-outcome) -->
+    <string name="usage_history_recent_title">Recent doses</string>
+    <string name="usage_history_recent_caption">The last 14 days, newest first</string>
+    <string name="usage_history_recent_empty">No doses in the last 14 days.</string>
+    <!-- %1$s: the scheduled date, for example 16 December. %2$s: the scheduled time, for example 08:00. -->
+    <string name="usage_history_recent_scheduled">%1$s at %2$s</string>
+    <!-- %1$s: the time it was taken, for example 08:25. %2$s: the difference, for example
+         "25 minutes late" or "on time". -->
+    <string name="usage_history_recent_taken_at">Taken at %1$s, %2$s</string>
+    <!-- Follows "Taken at 08:00, " so it starts in lower case where the language allows. -->
+    <string name="usage_history_recent_on_time">on time</string>
+    <!-- Under an hour off. %1$d: whole minutes, 1 to 59. -->
+    <plurals name="usage_history_recent_minutes_early">
+        <item quantity="one">%1$d minute early</item>
+        <item quantity="other">%1$d minutes early</item>
+    </plurals>
+    <plurals name="usage_history_recent_minutes_late">
+        <item quantity="one">%1$d minute late</item>
+        <item quantity="other">%1$d minutes late</item>
+    </plurals>
+    <!-- Whole hours off, no minutes left over. %1$d: hours, 1 or more. -->
+    <plurals name="usage_history_recent_hours_early">
+        <item quantity="one">%1$d hour early</item>
+        <item quantity="other">%1$d hours early</item>
+    </plurals>
+    <plurals name="usage_history_recent_hours_late">
+        <item quantity="one">%1$d hour late</item>
+        <item quantity="other">%1$d hours late</item>
+    </plurals>
+    <!-- The hours part of "1 hour 30 minutes early". %1$d: hours, 1 or more. The minutes part
+         is usage_history_timing_minutes. -->
+    <plurals name="usage_history_recent_hours">
+        <item quantity="one">%1$d hour</item>
+        <item quantity="other">%1$d hours</item>
+    </plurals>
+    <!-- %1$s: the hours, for example "1 hour". %2$s: the minutes, for example "30 minutes". -->
+    <string name="usage_history_recent_hours_minutes_early">%1$s %2$s early</string>
+    <string name="usage_history_recent_hours_minutes_late">%1$s %2$s late</string>
+    <string name="usage_history_recent_corrected">Outcome corrected</string>
+    <!-- One row, read as a whole by a screen reader. %1$s: date and time (usage_history_recent_scheduled).
+         %2$s: the amount, for example "1 tablet". %3$s: the outcome, for example "Skipped". -->
+    <string name="usage_history_recent_row_description">%1$s, %2$s, %3$s</string>
+    <!-- As above. %4$s: the taken time and difference, or "Outcome corrected". -->
+    <string name="usage_history_recent_row_description_with_detail">%1$s, %2$s, %3$s, %4$s</string>
+    <!-- The screen reader's name for tapping a row. -->
+    <string name="usage_history_recent_change_outcome">Change outcome</string>
+    <!-- Sheet title. The options are reminder_action_took_it ("I took it") and
+         usage_history_correction_did_not_take; the button is action_save. -->
+    <string name="usage_history_correction_title">Did you take this dose?</string>
+    <!-- Records the dose as skipped, a deliberate choice, not a miss. -->
+    <string name="usage_history_correction_did_not_take">I didn\'t take it</string>
+    <string name="usage_history_correction_changed">This dose was updated in the meantime.</string>
 
     <!-- Stock tracking: the Stock section on Medicine details (medicine-stock-tracking) -->
     <string name="medicine_stock_header">Stock</string>

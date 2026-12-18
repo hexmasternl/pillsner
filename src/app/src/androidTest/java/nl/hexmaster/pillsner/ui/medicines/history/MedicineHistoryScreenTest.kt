@@ -285,7 +285,9 @@ class MedicineHistoryScreenTest {
         showScreen(doses = threeTakenOfFourThisWeek())
 
         composeRule.onNodeWithTag(RecentDosesTestTags.HEADER).performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("The last 14 days, newest first").assertIsDisplayed()
+        // Scrolling to the header stops with it at the bottom edge, so the caption beneath it
+        // needs its own scroll.
+        composeRule.onNodeWithText("The last 14 days, newest first").performScrollTo().assertIsDisplayed()
         val tops = listOf(4L, 3L, 2L, 1L).map { id ->
             composeRule.onNodeWithTag(recentRow(id)).fetchSemanticsNode().positionInRoot.y
         }

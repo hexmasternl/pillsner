@@ -162,4 +162,56 @@ class SummariseTimeDeviationTest {
 
         assertNull(history.averageMinutes)
     }
+
+    // --- Doses corrected to taken (intake-correction) ---------------------------------------
+
+    /** A dose corrected to taken: it carries its scheduled moment, not an observed taken time. */
+    private fun correctedToTaken(at: Instant) = Dose(
+        id = DoseId(nextId++),
+        medicationId = MedicationId(1),
+        medicationName = "Ibuprofen",
+        amount = mg40,
+        scheduledAt = at,
+        intake = Intake(IntakeOutcome.TAKEN, at, correctedAt = noon),
+    )
+
+    @Test
+    fun `a dose corrected to taken is left out of its bucket's average and count`() {
+        val late = at(day(9, 10), hour = 8)
+        val doses = listOf(
+            taken(late, late.plus(Duration.ofMinutes(10))),
+            correctedToTaken(at(day(9, 10), hour = 20)),
+        )
+
+        val history = summariser()(UsagePeriod.WEEK, doses)
+
+        val bucket = history.buckets.single { it.start == day(9, 10) }
+        assertEquals(10, bucket.averageMinutes)
+        assertEquals(1, bucket.takenCount)
+        assertEquals(10, history.averageMinutes)
+    }
+
+    @Test
+    fun `a bucket whose only dose was corrected to taken is empty`() {
+        val doses = listOf(
+            taken(at(day(9, 10)), at(day(9, 10)).plus(Duration.ofMinutes(4))),
+            correctedToTaken(at(day(9, 11))),
+        )
+
+        val history = summariser()(UsagePeriod.WEEK, doses)
+
+        val bucket = history.buckets.single { it.start == day(9, 11) }
+        assertNull(bucket.averageMinutes)
+        assertEquals(0, bucket.takenCount)
+    }
+
+    @Test
+    fun `a period whose only taken doses were corrected has no overall figure`() {
+        val doses = listOf(correctedToTaken(at(day(9, 10))), correctedToTaken(at(day(9, 11))))
+
+        val history = summariser()(UsagePeriod.WEEK, doses)
+
+        assertNull(history.averageMinutes)
+        assertEquals(0, history.buckets.sumOf { it.takenCount })
+    }
 }

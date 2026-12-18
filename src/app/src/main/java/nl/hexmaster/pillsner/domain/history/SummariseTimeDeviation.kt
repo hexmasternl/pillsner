@@ -10,7 +10,6 @@ import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import nl.hexmaster.pillsner.domain.model.Dose
-import nl.hexmaster.pillsner.domain.model.IntakeOutcome
 import nl.hexmaster.pillsner.domain.model.TimeDeviationBucket
 import nl.hexmaster.pillsner.domain.model.TimeDeviationHistory
 import nl.hexmaster.pillsner.domain.model.UsagePeriod
@@ -36,7 +35,8 @@ class SummariseTimeDeviation(
     /**
      * @param doses every stored dose of the medicine; anything outside the window, anything still
      *   in the future, and anything not taken, is excluded here - a skipped or missed dose has no
-     *   recorded intake time and carries no timing information at all.
+     *   recorded intake time and carries no timing information at all. A dose corrected to taken is
+     *   excluded too, and is not counted in its bucket's dose count: it has no observed taken time.
      */
     operator fun invoke(period: UsagePeriod, doses: List<Dose>): TimeDeviationHistory {
         val zone = clock.zone
@@ -56,7 +56,10 @@ class SummariseTimeDeviation(
             // due this evening has not happened yet.
             if (at.isBefore(windowStart) || at.isAfter(now)) return@forEach
             val intake = dose.intake ?: return@forEach
-            if (intake.outcome != IntakeOutcome.TAKEN) return@forEach
+            // A dose corrected to taken carries its scheduled moment as a stand-in, not a real
+            // taken time, so it would flatter the chart with a 0-minute deviation
+            // (intake-correction design D3).
+            if (!intake.hasObservedTakenTime) return@forEach
 
             val minutes = deviationMinutes(at, intake.recordedAt)
             overallDeviations += minutes

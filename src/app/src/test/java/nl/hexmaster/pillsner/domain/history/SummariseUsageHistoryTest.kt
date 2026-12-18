@@ -292,4 +292,20 @@ class SummariseUsageHistoryTest {
         assertNull(history.recordsStartOn)
         assertEquals(true, history.buckets.any { it.scheduled == 0 })
     }
+
+    // --- Doses corrected to taken (intake-correction) ---------------------------------------
+
+    @Test
+    fun `a dose corrected to taken counts as taken alongside an ordinary take`() {
+        val correctedFromMissed = dose(at(day(9, 11))).copy(
+            intake = Intake(IntakeOutcome.TAKEN, at(day(9, 11)), correctedAt = noon),
+        )
+        val doses = listOf(dose(at(day(9, 11), hour = 19), IntakeOutcome.TAKEN), correctedFromMissed)
+
+        val history = summariser()(UsagePeriod.WEEK, doses, null)
+
+        assertEquals(2, history.taken)
+        assertEquals(0, history.missed)
+        assertEquals(2, history.buckets.single { it.start == day(9, 11) }.taken)
+    }
 }

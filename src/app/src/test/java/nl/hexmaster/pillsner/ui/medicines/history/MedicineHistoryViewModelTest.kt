@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -496,6 +497,55 @@ class MedicineHistoryViewModelTest {
         assertNull(restored.uiState.value.message)
         assertEquals(IntakeOutcome.TAKEN, doses.get(edge.id)?.intake?.outcome)
     }
+
+    // --- The window moving on while the screen is open (review APP-1) ---------------------------
+
+    @Test
+    fun `a row that left the window after the screen opened is not offered for correction`() = runTest {
+        clock.setTo(at(today, 23, 58))
+        val edge = dose(at(today.minusDays(13), 0, 30), IntakeOutcome.SKIPPED)
+        val viewModel = viewModel(SavedStateHandle(), listOf(edge))
+        viewModel.uiState.first { !it.isLoading }
+        clock.setTo(at(today.plusDays(1), 0, 1))
+
+        viewModel.onDoseSelected(edge.id)
+
+        assertNull(viewModel.uiState.value.correctionSheet)
+        assertTrue("The row is no longer listed", viewModel.uiState.value.recentDoses.isEmpty())
+        assertNull(viewModel.uiState.value.message)
+    }
+
+    @Test
+    fun `at local midnight the list moves on by a day without a tap`() = runTest {
+        clock.setTo(at(today, 23, 58))
+        val edge = dose(at(today.minusDays(13), 0, 30), IntakeOutcome.SKIPPED)
+        val viewModel = viewModel(SavedStateHandle(), listOf(edge))
+        assertEquals(listOf(edge.id), viewModel.uiState.first { !it.isLoading }.recentDoses.map { it.doseId })
+
+        clock.setTo(at(today.plusDays(1), 0, 1))
+        advanceTimeBy(Duration.ofMinutes(3).toMillis())
+
+        assertTrue(viewModel.uiState.value.recentDoses.isEmpty())
+    }
+
+    @Test
+    fun `a save refused because the dose is outside the window is not reported as a change in the meantime`() =
+        runTest {
+            val skipped = dose(at(today.minusDays(1), 8, 0), IntakeOutcome.SKIPPED)
+            val doses = InMemoryDoseRepository(listOf(skipped))
+            val viewModel = viewModel(SavedStateHandle(), doses)
+            viewModel.uiState.first { !it.isLoading }
+            viewModel.onDoseSelected(skipped.id)
+            viewModel.onCorrectionChoiceSelected(CorrectionChoice.TOOK_IT)
+            // The user sets the device clock back before saving, so the sheet was opened "in the future".
+            clock.setTo(at(today, 9, 0))
+
+            viewModel.onCorrectionSaved()
+
+            assertNull(viewModel.uiState.value.correctionSheet)
+            assertNull(viewModel.uiState.value.message)
+            assertEquals(IntakeOutcome.SKIPPED, doses.get(skipped.id)?.intake?.outcome)
+        }
 
     // --- Helpers --------------------------------------------------------------------------------
 

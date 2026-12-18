@@ -35,9 +35,17 @@ sealed interface CorrectionResult {
 
     /**
      * Nothing was written: the dose was not the one the user saw (answered or corrected in the
-     * meantime), is not answered yet, or is outside the correction window.
+     * meantime), is gone, or is not answered yet. This is the one result the user is told about as
+     * "updated in the meantime".
      */
     data object Changed : CorrectionResult
+
+    /**
+     * Nothing was written: the dose is still what the user saw, but it was outside the correction
+     * window when the sheet was opened, or the sheet was opened later than the device clock now
+     * reads. Nobody else changed it, so it is not reported as [Changed].
+     */
+    data object NotCorrectable : CorrectionResult
 }
 
 /**
@@ -92,8 +100,9 @@ class CorrectIntake(
      * correctable when the sheet was opened at [openedAt].
      *
      * The window is judged at [openedAt] in the clock's zone, so a dose that leaves the window at
-     * midnight while the sheet is open is still corrected. An [openedAt] later than the clock is
-     * refused with [CorrectionResult.Changed]. "I took it" records taken at the scheduled moment.
+     * midnight while the sheet is open is still corrected. A dose outside the window, or an
+     * [openedAt] later than the clock, is refused with [CorrectionResult.NotCorrectable]. "I took
+     * it" records taken at the scheduled moment.
      * "I didn't take it" records skipped at the current moment. Stock and the corrected mark change
      * in the same transaction. After a correction to taken, the stock warning is evaluated once that
      * transaction has committed.
@@ -111,7 +120,7 @@ class CorrectIntake(
             val outcome = choice.outcome
             when {
                 dose == null || dose.intake?.outcome != expected -> CorrectionResult.Changed
-                !isCorrectable(dose, openedAt, now) -> CorrectionResult.Changed
+                !isCorrectable(dose, openedAt, now) -> CorrectionResult.NotCorrectable
                 outcome == expected -> CorrectionResult.Unchanged
                 else -> {
                     val recordedAt = if (outcome == IntakeOutcome.TAKEN) dose.scheduledAt else now

@@ -5,18 +5,24 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import java.time.Clock
+import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -97,12 +103,31 @@ class MedicineHistoryViewModel(
         )
     }
 
+    /** Asks for the Recent doses window to be worked out again from the clock as it reads now. */
+    private val windowRefresh = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
     /**
-     * The last 14 days, the same window a correction is judged in. Resolved once when the screen
-     * opens, and independent of the period.
+     * The moments the Recent doses window ends at. Worked out when the list starts being collected,
+     * again at every local midnight while it is, and again whenever a tap or a save finds the window
+     * has moved on: a list left open overnight, or in the background for days, must not keep
+     * offering doses that can no longer be corrected.
      */
-    private val recentDoses: Flow<List<RecentDoseRow>> = run {
-        val now = clock.instant()
+    private val recentWindowEnds: Flow<Instant> = merge(
+        flow {
+            while (true) {
+                val now = clock.instant()
+                emit(now)
+                delay(millisUntilNextLocalMidnight(now))
+            }
+        },
+        windowRefresh.map { clock.instant() },
+    )
+
+    /**
+     * The last 14 days, the same window a correction is judged in, and independent of the period.
+     * Between two window moves it is held still, like the period's window.
+     */
+    private val recentDoses: Flow<List<RecentDoseRow>> = recentWindowEnds.flatMapLatest { now ->
         doseRepository.observeHistoryFor(medicationId, CorrectionWindow.startAt(now, clock.zone), now)
             .map { doses -> recentDoseRows(doses, clock.zone) }
     }
@@ -160,13 +185,27 @@ class MedicineHistoryViewModel(
     /**
      * The user tapped a Recent doses row. For a dose with an outcome, this opens the correction
      * sheet with the option matching that outcome selected, or no option for a missed dose. A dose
-     * not answered yet, or a tap while a sheet is already open, does nothing.
+     * not answered yet, or a tap while a sheet is already open or opening, does nothing.
+     *
+     * The window is checked again at the tap, because the list may have been worked out before a
+     * midnight. A dose that has left it opens no sheet, and the list moves on so its row goes.
      */
     fun onDoseSelected(doseId: DoseId) {
-        if (correctionDraft.value != null) return
+        if (correctionDraft.value != null || opening?.isActive == true) return
         val outcome = uiState.value.recentDoses.firstOrNull { it.doseId == doseId }?.outcome ?: return
-        setDraft(CorrectionDraft(doseId, outcome, preselectedFor(outcome), clock.instant()))
+        opening = viewModelScope.launch {
+            val scheduledAt = doseRepository.get(doseId)?.scheduledAt ?: return@launch
+            val openedAt = clock.instant()
+            if (CorrectionWindow.contains(scheduledAt, openedAt, clock.zone)) {
+                setDraft(CorrectionDraft(doseId, outcome, preselectedFor(outcome), openedAt))
+            } else {
+                windowRefresh.tryEmit(Unit)
+            }
+        }
     }
+
+    /** The row tap being checked against the window, so a second tap does not open a second sheet. */
+    private var opening: Job? = null
 
     /** The user picked an option on the open sheet. */
     fun onCorrectionChoiceSelected(choice: CorrectionChoice) {
@@ -185,7 +224,9 @@ class MedicineHistoryViewModel(
      * The user tapped Save. This applies the correction against the outcome the sheet was opened
      * with, judged at the moment it was opened, and then closes the sheet. If the dose changed in
      * the meantime, nothing is applied and [MedicineHistoryMessage.DoseUpdatedInTheMeantime] is
-     * shown.
+     * shown. A dose that could no longer be corrected, which only happens when the device clock was
+     * set back after the sheet opened, is not reported as changed: the sheet closes and the list
+     * moves on.
      */
     fun onCorrectionSaved() {
         val draft = correctionDraft.value ?: return
@@ -195,7 +236,11 @@ class MedicineHistoryViewModel(
         viewModelScope.launch {
             try {
                 val result = correctIntake(draft.doseId, choice, draft.expected, draft.openedAt)
-                if (result == CorrectionResult.Changed) message.value = MedicineHistoryMessage.DoseUpdatedInTheMeantime
+                when (result) {
+                    CorrectionResult.Changed -> message.value = MedicineHistoryMessage.DoseUpdatedInTheMeantime
+                    CorrectionResult.NotCorrectable -> windowRefresh.tryEmit(Unit)
+                    CorrectionResult.Corrected, CorrectionResult.Unchanged -> Unit
+                }
                 setDraft(null)
             } finally {
                 isSaving.value = false
@@ -215,6 +260,15 @@ class MedicineHistoryViewModel(
         isSaving = saving,
         canSave = !saving && draft.choice != null && draft.choice.outcome != draft.expected,
     )
+
+    /**
+     * How long from [now] until the next local midnight in the clock's zone, at least 1 ms. A clock
+     * or zone change in between makes this wrong, which a tap or a save then puts right.
+     */
+    private fun millisUntilNextLocalMidnight(now: Instant): Long {
+        val nextMidnight = now.atZone(clock.zone).toLocalDate().plusDays(1).atStartOfDay(clock.zone).toInstant()
+        return Duration.between(now, nextMidnight).toMillis().coerceAtLeast(1)
+    }
 
     private fun preselectedFor(outcome: IntakeOutcome): CorrectionChoice? = when (outcome) {
         IntakeOutcome.TAKEN -> CorrectionChoice.TOOK_IT

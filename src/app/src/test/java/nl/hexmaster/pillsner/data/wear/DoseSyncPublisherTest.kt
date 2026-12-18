@@ -156,6 +156,39 @@ class DoseSyncPublisherTest {
         }
 
     @Test
+    fun `a stock change from a correction reaches the watch with the next pending-dose change`() =
+        runTest(UnconfinedTestDispatcher()) {
+            // Intake-correction, "No watch publication": nothing at the correction, 19 at the next publication.
+            details = stockDetails("20 tablets")
+            plan("Ibuprofen", -60)
+            plan("Ibuprofen", 60)
+            val answered = repository.pending().first()
+            repository.recordIntake(answered.id, IntakeOutcome.SKIPPED, now)
+            publisher().start(backgroundScope)
+            advanceTimeBy(1_000)
+            published.clear()
+
+            // Corrected to taken, which takes one tablet from stock.
+            repository.correctIntake(answered.id, IntakeOutcome.SKIPPED, IntakeOutcome.TAKEN, answered.scheduledAt, now)
+            details = stockDetails("19 tablets")
+            advanceTimeBy(1_000)
+            assertTrue("The correction itself publishes nothing", published.isEmpty())
+
+            plan("Ibuprofen", 780)
+            advanceTimeBy(1_000)
+
+            val payload = published.single()
+            assertEquals(listOf("Ibuprofen", "Ibuprofen"), payload.doses.map { it.medicationName })
+            assertTrue(payload.doses.all { it.details?.stockText == "19 tablets" })
+        }
+
+    private fun stockDetails(stockText: String) = SyncedMedicineDetails(
+        defaultDoseText = "400 mg",
+        scheduleLines = listOf("400 mg twice a day"),
+        stockText = stockText,
+    )
+
+    @Test
     fun `with no watch to talk to nothing is published and nothing breaks`() = runTest {
         plan("Ibuprofen", 60)
 

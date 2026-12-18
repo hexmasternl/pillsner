@@ -81,7 +81,7 @@ The issue asks for a button on the medicine details screen that opens a 14-day l
 **The window is judged at `openedAt`,** the moment the sheet was opened, not at Save. A dose that slips out of the window at midnight while its sheet is open is still corrected, so the user never sees a false "updated in the meantime". The use case still refuses an `openedAt` in the future of the clock.
 
 **Inside one transaction it:**
-1. Re-reads the dose. It refuses with `Changed` if the dose is pending, outside the 14-day window as of `openedAt`, or its outcome is no longer `expected`. It returns `Unchanged` if the choice maps to the current outcome.
+1. Re-reads the dose. It refuses with `Changed` if the dose is gone, pending or its outcome is no longer `expected`. It refuses with `NotCorrectable` if the dose was outside the 14-day window as of `openedAt`, or `openedAt` is later than the clock; nobody changed that dose, so the user must not be told it was updated in the meantime. It returns `Unchanged` if the choice maps to the current outcome.
 2. Calls `DoseRepository.correctIntake(id, expected, outcome, at, correctedAt)`. This is backed by `UPDATE doses SET outcome=?, recorded_at=?, corrected_at=? WHERE id=? AND outcome=?`, which returns the number of rows changed. If zero rows changed, the use case returns `Changed`.
 3. Adjusts stock:
    - from taken: return the draws;
@@ -104,7 +104,8 @@ The issue asks for a button on the medicine details screen that opens a 14-day l
 - **Sheet:** the correction sheet follows the label-scan `ModalBottomSheet` styling (`surfaceContainerHigh`). It uses a `selectableGroup` of two radio rows and a filled "Save" button.
 - **State:** the view model holds the sheet in its state as `CorrectionSheet(doseId, expected, choice, openedAt)?`. A `SavedStateHandle` keeps the open sheet's dose id, choice and `openedAt` across process death.
 - **Window:** the list uses the same window as the correction rule (start of the local day 13 days before today, up to now), so every listed answered dose is correctable.
-- **Results:** `Changed` shows a snackbar ("This dose was updated in the meantime") and closes the sheet, and the list re-reads by itself.
+- **Results:** `Changed` shows a snackbar ("This dose was updated in the meantime") and closes the sheet, and the list re-reads by itself. `NotCorrectable` closes the sheet without a message and moves the list on.
+- **Window kept current:** the list window is worked out again when collection starts, at every local midnight and whenever a tap or a save finds it has moved on. A tap checks the window again before opening the sheet, so a row left over from before midnight opens nothing.
 - **Data source:** the view model reads the 14-day window with a second `observeHistoryFor` collection, independent of the period.
 - **Design system:** all UI goes through `pillsner-ui-build` and is checked with `pillsner-ui-review`.
 

@@ -220,7 +220,7 @@ class CorrectIntakeTest {
             openedAt = now.plusSeconds(60),
         )
 
-        assertEquals(CorrectionResult.Changed, result)
+        assertEquals(CorrectionResult.NotCorrectable, result)
         assertEquals(IntakeOutcome.MISSED, doses.get(DoseId(1))?.intake?.outcome)
     }
 
@@ -232,7 +232,7 @@ class CorrectIntakeTest {
 
         val result = correctWith(doses)(DoseId(1), CorrectionChoice.TOOK_IT, IntakeOutcome.SKIPPED, openedAt = now)
 
-        assertEquals(CorrectionResult.Changed, result)
+        assertEquals(CorrectionResult.NotCorrectable, result)
         assertEquals(IntakeOutcome.SKIPPED, doses.get(DoseId(1))?.intake?.outcome)
     }
 
@@ -281,7 +281,7 @@ class CorrectIntakeTest {
 
         val result = correctWith(doses)(DoseId(1), CorrectionChoice.TOOK_IT, IntakeOutcome.SKIPPED, openedAt = opened)
 
-        assertEquals(CorrectionResult.Changed, result)
+        assertEquals(CorrectionResult.NotCorrectable, result)
         assertEquals(IntakeOutcome.SKIPPED, doses.get(DoseId(1))?.intake?.outcome)
     }
 
@@ -323,7 +323,7 @@ class CorrectIntakeTest {
 
         val result = correctWith(doses)(DoseId(1), CorrectionChoice.TOOK_IT, IntakeOutcome.MISSED, openedAt = opened)
 
-        assertEquals(CorrectionResult.Changed, result)
+        assertEquals(CorrectionResult.NotCorrectable, result)
     }
 
     // --- Stock ----------------------------------------------------------------------------------

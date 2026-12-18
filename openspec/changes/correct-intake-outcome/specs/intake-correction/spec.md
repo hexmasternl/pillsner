@@ -7,7 +7,7 @@ Lets the user put right a dose outcome that was recorded wrongly, such as a mis-
 ## ADDED Requirements
 
 ### Requirement: Which doses can be corrected
-A dose SHALL be correctable when it has a recorded outcome (taken, skipped or missed) and its scheduled moment falls within the last 14 days: from the start of the local day 13 days before today, in the device time zone, up to the present moment. A dose with no recorded outcome MUST NOT be correctable, and neither may a dose scheduled earlier or later than that window.
+A dose SHALL be correctable when it has a recorded outcome (taken, skipped or missed) and its scheduled moment falls within the last 14 days: from the start of the local day 13 days before today, in the device time zone, up to the present moment. A dose with no recorded outcome MUST NOT be correctable, and neither may a dose scheduled earlier or later than that window. The window SHALL be judged at the moment the correction sheet was opened, so a dose that leaves the window while its sheet is open can still be saved.
 
 #### Scenario: A recent taken dose
 - **WHEN** a dose scheduled three days ago was recorded taken
@@ -24,6 +24,10 @@ A dose SHALL be correctable when it has a recorded outcome (taken, skipped or mi
 #### Scenario: Not answered yet
 - **WHEN** a dose scheduled an hour ago has no recorded outcome
 - **THEN** it cannot be corrected and is still answered from its reminder or the dose detail screen
+
+#### Scenario: Leaving the window while the sheet is open
+- **WHEN** at 23:59 on 20 October the user opens the correction sheet for a skipped dose scheduled at 00:30 on 7 October, and taps Save at 00:01 on 21 October
+- **THEN** the correction is applied
 
 ### Requirement: "I took it" records taken at the scheduled moment
 Correcting a dose with "I took it" SHALL record its outcome as taken, with the dose's scheduled moment as the taken moment. Choosing it for a dose that is already recorded taken SHALL change nothing.
@@ -52,7 +56,7 @@ Correcting a dose with "I didn't take it" SHALL record its outcome as skipped, w
 - **THEN** its outcome is skipped
 
 ### Requirement: A corrected dose is marked as corrected
-A dose whose outcome was changed by a correction SHALL be marked as corrected, and the mark SHALL be kept if the dose is corrected again. A save that changed nothing MUST NOT mark the dose.
+A dose whose outcome was changed by a correction SHALL be marked as corrected, and the mark SHALL be kept if the dose is corrected again. A save that changed nothing MUST NOT mark the dose. The mark is device-only and is not part of a backup: a dose restored from a backup is not marked as corrected, so a restored dose that had been corrected to taken counts as an ordinary taken dose at its scheduled moment.
 
 #### Scenario: Marked after a change
 - **WHEN** a missed dose is corrected to taken
@@ -61,6 +65,10 @@ A dose whose outcome was changed by a correction SHALL be marked as corrected, a
 #### Scenario: No change, no mark
 - **WHEN** a taken dose is saved with "I took it"
 - **THEN** the dose is not marked as corrected
+
+#### Scenario: The mark is not restored from a backup
+- **WHEN** a missed dose scheduled at 08:00 is corrected to taken, and a backup made afterwards is imported
+- **THEN** the restored dose is taken at 08:00 and is not marked as corrected
 
 ### Requirement: Correcting to taken uses up stock
 When a dose is corrected to taken, the dose's amount SHALL be taken from stock exactly as for a dose recorded taken from its reminder, by the same first-expiry-first-out rules and in the same transaction as the outcome change. The low-stock and expiry-at-use warnings SHALL be evaluated afterwards as for any taken dose. A medicine with no stock recorded SHALL be unaffected.
@@ -107,7 +115,7 @@ A correction SHALL only be applied while the dose's outcome is still the one the
 - **THEN** saving applies nothing and a message states that the dose was updated in the meantime
 
 ### Requirement: Reminders and the watch are not affected
-A correction SHALL NOT schedule, cancel or post a reminder, SHALL NOT change any pending dose, and SHALL NOT change what is published to the watch. The missed rule MUST NOT change the outcome of a corrected dose.
+A correction SHALL NOT schedule, cancel or post a reminder, SHALL NOT change any pending dose, SHALL NOT trigger a publication to the watch and SHALL NOT change which doses are published. A stock change caused by the correction reaches the watch at its next publication, as after adding stock. The missed rule MUST NOT change the outcome of a corrected dose.
 
 #### Scenario: Missed rule leaves a correction alone
 - **WHEN** a missed dose is corrected to skipped and the missed check runs afterwards
@@ -116,6 +124,10 @@ A correction SHALL NOT schedule, cancel or post a reminder, SHALL NOT change any
 #### Scenario: No reminder effect
 - **WHEN** a dose from yesterday is corrected
 - **THEN** no alarm is scheduled or cancelled and no notification is posted or removed
+
+#### Scenario: No watch publication
+- **WHEN** a dose from yesterday is corrected to taken and its medicine's stock drops from 20 to 19
+- **THEN** the correction publishes nothing to the watch, and the watch shows 19 after the next publication caused by a change in pending doses
 
 ### Requirement: No sensitive logging on the correction path
 The correction path SHALL NOT log a medicine name, a dose amount or a stock amount at info level or above.

@@ -31,6 +31,8 @@ A reminder is answered with one tap, and a tap can land on the wrong button. Tod
   - It gains the Recent doses list and the correction sheet.
   - The timing-accuracy chart excludes doses corrected to taken.
   - The chart value-axis requirement no longer says the screen is read-only.
+  - The timing chart's accessibility counts and announces only doses with a real taken time.
+- `dose-records`: the Dose record model's `Intake` gains an optional corrected moment, and a dose corrected to taken records its scheduled moment rather than an observed taken time.
 
 ## Impact
 

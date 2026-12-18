@@ -1,5 +1,6 @@
 package nl.hexmaster.pillsner.ui.medicines.history
 
+import android.text.format.DateFormat
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -20,6 +21,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -33,6 +35,7 @@ import androidx.compose.ui.tooling.preview.PreviewLightDark
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import java.util.Locale
 import nl.hexmaster.pillsner.R
 import nl.hexmaster.pillsner.domain.model.DoseId
 import nl.hexmaster.pillsner.domain.model.IntakeOutcome
@@ -263,13 +266,21 @@ internal fun LocalDateTime.asDateAndTime(): String {
     return stringResource(R.string.usage_history_recent_scheduled, format(dateFormat), asTime())
 }
 
-/** The time of day, in the reader's locale. */
+/**
+ * The time of day in the reader's locale and their 12- or 24-hour setting (design system section
+ * 3.3), which `ofLocalizedTime` alone would ignore.
+ */
 @Composable
 private fun LocalDateTime.asTime(): String {
     val locale = LocalConfiguration.current.locales[0]
-    val timeFormat = remember(locale) { DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale) }
+    val is24Hour = DateFormat.is24HourFormat(LocalContext.current)
+    val timeFormat = remember(locale, is24Hour) { timeOfDayFormatter(locale, is24Hour) }
     return format(timeFormat)
 }
+
+/** A time-of-day formatter for [locale], in 24-hour or 12-hour form as the user has set it. */
+internal fun timeOfDayFormatter(locale: Locale, is24Hour: Boolean): DateTimeFormatter =
+    DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, if (is24Hour) "Hm" else "hm"), locale)
 
 @PreviewLightDark
 @Preview(name = "Largest font", fontScale = 2f)

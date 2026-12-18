@@ -28,6 +28,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import java.text.NumberFormat
 import java.time.Clock
 import java.time.DayOfWeek
@@ -540,8 +541,11 @@ class MedicineHistoryScreenTest {
 
     private val mediumDate: DateTimeFormatter =
         DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale)
-    private val shortTime: DateTimeFormatter =
-        DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale)
+    /** The same 12- or 24-hour form the device is set to, as the screen uses. */
+    private val shortTime: DateTimeFormatter = timeOfDayFormatter(
+        locale,
+        android.text.format.DateFormat.is24HourFormat(InstrumentationRegistry.getInstrumentation().targetContext),
+    )
 
     private fun time(hour: Int, minute: Int): String = LocalTime.of(hour, minute).format(shortTime)
 

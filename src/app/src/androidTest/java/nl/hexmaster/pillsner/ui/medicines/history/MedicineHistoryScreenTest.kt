@@ -1,23 +1,36 @@
 package nl.hexmaster.pillsner.ui.medicines.history
 
+import android.content.res.Configuration
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHasNoClickAction
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -26,6 +39,9 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -52,7 +68,10 @@ import nl.hexmaster.pillsner.domain.model.MedicationId
 import nl.hexmaster.pillsner.domain.model.Quantity
 import nl.hexmaster.pillsner.domain.model.UsagePeriod
 import nl.hexmaster.pillsner.ui.theme.PillsnerTheme
+import nl.hexmaster.pillsner.ui.theme.Sizes
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -459,6 +478,107 @@ class MedicineHistoryScreenTest {
         assertEquals(1, messagesShown)
     }
 
+    // --- Largest font scale (Recent doses and correction accessibility) -----------------
+
+    @Test
+    fun recentDoseRowAndCorrectionSheetWrapAtTheLargestFontScale() {
+        assertRowsAndSheetWrapAtTheLargestFont(Locale.ENGLISH)
+    }
+
+    @Test
+    fun recentDoseRowAndCorrectionSheetWrapAtTheLargestFontScaleInGerman() {
+        // German runs longest: "Eingenommen um 08:30, 1 Stunde 30 Minuten zu früh".
+        assertRowsAndSheetWrapAtTheLargestFont(Locale.GERMAN)
+    }
+
+    /**
+     * At 2x text, every line of a taken row (with an hour-and-minutes difference) and of a
+     * corrected row is on screen whole, neither clipped by its container nor cut off inside its own
+     * text box; then the sheet for a missed dose shows its title, both options and Save whole, with
+     * Save still at least the primary action height.
+     */
+    private fun assertRowsAndSheetWrapAtTheLargestFont(locale: Locale) {
+        showScreen(
+            doses = listOf(
+                takenWithDeviation(1, at(today.minusDays(1)).plusSeconds(2 * HOUR), deviationMinutes = -90),
+                correctedToTaken(2, at(today.minusDays(2))),
+                dose(3, at(today.minusDays(3)), IntakeOutcome.MISSED),
+            ),
+            largestFontIn = locale,
+        )
+
+        // Date line, amount, chip label and the taken-at or corrected line: four texts per row.
+        listOf(1L, 2L).forEach { id ->
+            val texts = composeRule.onAllNodes(
+                hasAnyAncestor(hasTestTag(recentRow(id))) and hasTextValue(),
+                useUnmergedTree = true,
+            )
+            texts.assertCountEquals(4)
+            repeat(4) { index -> texts[index].performScrollTo().assertWhole() }
+        }
+
+        composeRule.onNodeWithTag(recentRow(3)).performScrollTo().performClick()
+
+        composeRule.onNodeWithTag(CorrectionSheetTestTags.TITLE, useUnmergedTree = true)
+            .performScrollTo()
+            .assertWhole()
+        CorrectionChoice.entries.forEach { choice ->
+            composeRule.onNodeWithTag(option(choice)).performScrollTo().assertIsDisplayed()
+            composeRule.onNode(
+                hasAnyAncestor(hasTestTag(option(choice))) and hasTextValue(),
+                useUnmergedTree = true,
+            ).assertWhole()
+        }
+        composeRule.onNodeWithTag(CorrectionSheetTestTags.SAVE)
+            .performScrollTo()
+            .assertIsDisplayed()
+            .assertHeightIsAtLeast(Sizes.primaryActionHeight)
+        composeRule.onNode(
+            hasAnyAncestor(hasTestTag(CorrectionSheetTestTags.SAVE)) and hasTextValue(),
+            useUnmergedTree = true,
+        ).assertWhole()
+    }
+
+    private fun hasTextValue() = SemanticsMatcher.keyIsDefined(SemanticsProperties.Text)
+
+    /**
+     * The node is displayed, its visible bounds are its full bounds (no parent clips it) and its
+     * text, if any, fits inside its own box (no line cut off at the bottom or the end).
+     */
+    private fun SemanticsNodeInteraction.assertWhole(): SemanticsNodeInteraction {
+        assertIsDisplayed()
+        val visible = getBoundsInRoot()
+        val full = getUnclippedBoundsInRoot()
+        val name = fetchSemanticsNode().config.getOrNull(SemanticsProperties.Text)?.joinToString()
+            ?: fetchSemanticsNode().config.getOrNull(SemanticsProperties.TestTag)
+        assertTrue(
+            "\"$name\" is clipped: visible $visible, full $full",
+            (full.bottom - visible.bottom) <= CLIP_TOLERANCE &&
+                (full.right - visible.right) <= CLIP_TOLERANCE &&
+                (visible.top - full.top) <= CLIP_TOLERANCE &&
+                (visible.left - full.left) <= CLIP_TOLERANCE,
+        )
+        val layouts = mutableListOf<TextLayoutResult>()
+        fetchSemanticsNode().config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(layouts)
+        layouts.forEach { layout ->
+            // Not hasVisualOverflow: the semantics re-layout sizes the paragraph to the full width
+            // constraint, so its width flag fires for any text shorter than the line. Each line's
+            // own extent is the honest check.
+            assertFalse(
+                "\"$name\" is cut off at the bottom: ${layout.multiParagraph.height} > ${layout.size.height}",
+                layout.didOverflowHeight,
+            )
+            repeat(layout.lineCount) { line ->
+                assertFalse("\"$name\" line $line is ellipsized", layout.isLineEllipsized(line))
+                assertTrue(
+                    "\"$name\" line $line ends past its box: ${layout.getLineRight(line)} > ${layout.size.width}",
+                    layout.getLineRight(line) <= layout.size.width + CLIP_TOLERANCE_PX,
+                )
+            }
+        }
+        return this
+    }
+
     // --- Fixtures -------------------------------------------------------------------------
 
     /** Four doses this week: three taken, one missed. The first day of the window holds none. */
@@ -570,10 +690,39 @@ class MedicineHistoryScreenTest {
         doses: List<Dose>,
         earliestRecordedAt: Instant? = null,
         message: MedicineHistoryMessage? = null,
+        largestFontIn: Locale? = null,
     ) {
         composeRule.setContent {
-            Screen(initialDoses = doses, earliestRecordedAt = earliestRecordedAt, initialMessage = message)
+            if (largestFontIn == null) {
+                Screen(initialDoses = doses, earliestRecordedAt = earliestRecordedAt, initialMessage = message)
+            } else {
+                AtLargestFont(largestFontIn) {
+                    Screen(initialDoses = doses, earliestRecordedAt = earliestRecordedAt, initialMessage = message)
+                }
+            }
         }
+    }
+
+    /**
+     * [content] in [locale] at twice the normal text size. The density's font scale is set
+     * directly, so text grows a full 2x rather than Android 14's damped non-linear curve: the worst
+     * case the layout must survive.
+     */
+    @Composable
+    private fun AtLargestFont(locale: Locale, content: @Composable () -> Unit) {
+        val context = LocalContext.current
+        val configuration = Configuration(LocalConfiguration.current).apply {
+            setLocale(locale)
+            fontScale = LARGEST_FONT_SCALE
+        }
+        val localized = remember(locale) { context.createConfigurationContext(configuration) }
+        CompositionLocalProvider(
+            LocalContext provides localized,
+            LocalConfiguration provides configuration,
+            LocalResources provides localized.resources,
+            LocalDensity provides Density(LocalDensity.current.density, fontScale = LARGEST_FONT_SCALE),
+            content = content,
+        )
     }
 
     /** How many times the screen reported its message shown. */
@@ -648,5 +797,12 @@ class MedicineHistoryScreenTest {
 
     private companion object {
         const val HOUR = 3_600L
+        const val LARGEST_FONT_SCALE = 2f
+
+        /** Half a pixel of rounding between clipped and unclipped bounds is not a clip. */
+        val CLIP_TOLERANCE = 0.5.dp
+
+        /** The same rounding allowance for a text line's extent, which is measured in pixels. */
+        const val CLIP_TOLERANCE_PX = 1f
     }
 }

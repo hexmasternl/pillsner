@@ -40,6 +40,7 @@ import nl.hexmaster.pillsner.ui.theme.Spacing
 /** Test tags for the correction sheet. */
 object CorrectionSheetTestTags {
     const val SHEET = "correction_sheet"
+    const val TITLE = "correction_sheet_title"
     const val OPTION_PREFIX = "correction_sheet_option_"
     const val SAVE = "correction_sheet_save"
 }
@@ -89,9 +90,11 @@ private fun CorrectionSheetContent(
     ) {
         Text(
             text = stringResource(R.string.usage_history_correction_title),
-            style = MaterialTheme.typography.headlineSmall,
+            style = MaterialTheme.typography.headlineMedium,
             color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.semantics { heading() },
+            modifier = Modifier
+                .semantics { heading() }
+                .testTag(CorrectionSheetTestTags.TITLE),
         )
 
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {

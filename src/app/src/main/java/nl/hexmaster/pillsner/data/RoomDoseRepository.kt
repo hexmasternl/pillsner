@@ -71,6 +71,14 @@ class RoomDoseRepository(
         dao.setIntake(id.value, outcome.name, at)
     }
 
+    override suspend fun correctIntake(
+        id: DoseId,
+        expected: IntakeOutcome,
+        outcome: IntakeOutcome,
+        recordedAt: Instant,
+        correctedAt: Instant,
+    ): Boolean = dao.correctIntake(id.value, expected.name, outcome.name, recordedAt, correctedAt) == 1
+
     override suspend fun setSnooze(id: DoseId, until: Instant?) {
         dao.setSnooze(id.value, until)
     }

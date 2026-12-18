@@ -100,6 +100,24 @@ interface DoseRepository {
     suspend fun recordIntake(id: DoseId, outcome: IntakeOutcome, at: Instant)
 
     /**
+     * Changes an answered dose's outcome to [outcome], recorded at [recordedAt] and marked corrected
+     * at [correctedAt], but only while its outcome is still [expected] (`intake-correction`, design
+     * D5). This compare-and-set is what keeps a correction from overwriting a change the user did
+     * not see: an answer from another surface, or a second correction, made while the sheet was
+     * open. A pending dose has no outcome and never matches, so a correction cannot answer a dose a
+     * reminder is still waiting on. Nothing else about the dose changes.
+     *
+     * @return true when the dose was changed; false when it is gone or no longer [expected].
+     */
+    suspend fun correctIntake(
+        id: DoseId,
+        expected: IntakeOutcome,
+        outcome: IntakeOutcome,
+        recordedAt: Instant,
+        correctedAt: Instant,
+    ): Boolean
+
+    /**
      * Sets, or with null clears, when a pending dose should be reminded about again.
      *
      * A snooze also resets the repeat count: the user has acknowledged the dose, so the repeats

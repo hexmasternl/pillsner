@@ -74,6 +74,17 @@ interface StockBatchRepository {
     suspend fun recordDraws(doseId: DoseId, draws: List<BatchDraw>)
 
     /**
+     * Gives back to each batch exactly what [doseId] drew from it, in the batch's own unit, then
+     * forgets those draws (`intake-correction`'s "Correcting away from taken returns stock"). A draw
+     * whose batch has been removed is already gone with it, and a dose taken before draws were
+     * recorded has none, so in both cases nothing changes. Runs inside the correction's
+     * transaction.
+     *
+     * @return how many batches were given something back.
+     */
+    suspend fun returnDraws(doseId: DoseId): Int
+
+    /**
      * Removes [batchId] from the medicine's stock (`medicine-stock-tracking`'s "Removing a stock
      * batch" requirement). The caller — the Stock section — is responsible for confirming this with
      * the user first; this operation itself does not ask again. Removing an id that does not exist

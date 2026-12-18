@@ -9,14 +9,19 @@ import java.time.Instant
 import java.time.LocalDate
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import nl.hexmaster.pillsner.data.RoomDoseRepository
 import nl.hexmaster.pillsner.data.RoomMedicationRepository
 import nl.hexmaster.pillsner.data.stock.RoomStockBatchRepository
+import nl.hexmaster.pillsner.domain.model.DoseId
 import nl.hexmaster.pillsner.domain.model.DoseUnit
+import nl.hexmaster.pillsner.domain.model.IntakeOutcome
 import nl.hexmaster.pillsner.domain.model.LowStockAcknowledgement
 import nl.hexmaster.pillsner.domain.model.MedicationId
 import nl.hexmaster.pillsner.domain.model.NewMedication
+import nl.hexmaster.pillsner.domain.model.PlannedDose
 import nl.hexmaster.pillsner.domain.model.Prescriber
 import nl.hexmaster.pillsner.domain.model.Quantity
+import nl.hexmaster.pillsner.domain.repository.BatchDraw
 import nl.hexmaster.pillsner.domain.repository.BatchRemainingUpdate
 import nl.hexmaster.pillsner.domain.stock.AddStockBatch
 import org.junit.After
@@ -136,6 +141,43 @@ class StockBatchDaoTest {
     }
 
     @Test
+    fun returningADosesDraws_givesEachBatchBackWhatItGave_andForgetsThem() = runBlocking {
+        val id = addMedication()
+        batches.addBatch(id, Quantity.of("2", DoseUnit.MILLIGRAM), BigDecimal.ONE, LocalDate.of(2027, 1, 1), addedAt)
+        batches.addBatch(id, Quantity.of("29.5", DoseUnit.MILLIGRAM), BigDecimal.ONE, LocalDate.of(2027, 6, 1), addedAt)
+        val (sooner, later) = batches.batches(id)
+        val doseId = addTakenDose(id)
+        batches.recordDraws(
+            doseId,
+            listOf(BatchDraw(sooner.id, BigDecimal("1"), DoseUnit.MILLIGRAM), BatchDraw(later.id, BigDecimal("0.5"), DoseUnit.MILLIGRAM)),
+        )
+
+        val returned = batches.returnDraws(doseId)
+
+        assertEquals(2, returned)
+        val stored = batches.batches(id)
+        assertEquals(BigDecimal("3"), stored.first { it.id == sooner.id }.remaining)
+        assertEquals(BigDecimal("30.0"), stored.first { it.id == later.id }.remaining)
+        assertTrue("Given back once, never twice", database.stockDrawDao().drawsFor(doseId.value).isEmpty())
+    }
+
+    @Test
+    fun returningDrawsFromARemovedBatch_changesNoOtherBatch() = runBlocking {
+        val id = addMedication()
+        batches.addBatch(id, Quantity.of("2", DoseUnit.MILLIGRAM), BigDecimal.ONE, LocalDate.of(2027, 1, 1), addedAt)
+        batches.addBatch(id, Quantity.of("30", DoseUnit.MILLIGRAM), BigDecimal.ONE, LocalDate.of(2027, 6, 1), addedAt)
+        val (removed, kept) = batches.batches(id)
+        val doseId = addTakenDose(id)
+        batches.recordDraws(doseId, listOf(BatchDraw(removed.id, BigDecimal("1"), DoseUnit.MILLIGRAM)))
+        batches.removeBatch(removed.id)
+
+        val returned = batches.returnDraws(doseId)
+
+        assertEquals(0, returned)
+        assertEquals(listOf(kept), batches.batches(id))
+    }
+
+    @Test
     fun theStream_reEmitsWhenABatchIsAdded() = runBlocking {
         val id = addMedication()
         assertTrue(batches.observeBatches(id).first().isEmpty())
@@ -179,6 +221,14 @@ class StockBatchDaoTest {
 
         assertEquals(1, batches.batches(id).size)
         assertNull(medications.get(id)?.lowStockAcknowledgement)
+    }
+
+    private suspend fun addTakenDose(id: MedicationId): DoseId {
+        val doses = RoomDoseRepository(database.doseDao())
+        doses.insertPlanned(listOf(PlannedDose(id, "Ibuprofen", Quantity.of("400", DoseUnit.MILLIGRAM), addedAt)), plannedAt = addedAt)
+        val doseId = doses.pending().single().id
+        doses.recordIntake(doseId, IntakeOutcome.TAKEN, addedAt)
+        return doseId
     }
 
     private suspend fun addMedication(): MedicationId = medications.add(

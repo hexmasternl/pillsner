@@ -625,6 +625,24 @@ class DoseDaoTest {
     }
 
     @Test
+    fun aCorrectionThroughTheRepository_readsBackWithItsCorrectedMoment() = runBlocking {
+        val id = medications.add(medication())
+        doses.insertPlanned(listOf(planned(id, morning)), plannedAt = plannedBeforeDue)
+        val doseId = doses.pending().single().id
+        doses.recordIntake(doseId, IntakeOutcome.TAKEN, morning.plusSeconds(720))
+
+        val applied = doses.correctIntake(doseId, IntakeOutcome.TAKEN, IntakeOutcome.SKIPPED, evening, evening)
+        val stale = doses.correctIntake(doseId, IntakeOutcome.TAKEN, IntakeOutcome.SKIPPED, evening, evening)
+
+        assertTrue(applied)
+        assertFalse(stale)
+        val intake = checkNotNull(doses.get(doseId)?.intake)
+        assertEquals(IntakeOutcome.SKIPPED, intake.outcome)
+        assertEquals(evening, intake.recordedAt)
+        assertEquals(evening, intake.correctedAt)
+    }
+
+    @Test
     fun correctingAPendingDose_updatesNoRow() = runBlocking {
         val id = medications.add(medication())
         doses.insertPlanned(listOf(planned(id, morning)), plannedAt = plannedBeforeDue)

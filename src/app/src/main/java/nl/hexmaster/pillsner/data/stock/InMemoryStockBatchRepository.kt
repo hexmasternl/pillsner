@@ -71,6 +71,16 @@ class InMemoryStockBatchRepository(
         }
     }
 
+    override suspend fun returnDraws(doseId: DoseId): Int {
+        val drawn = drawsOf(doseId)
+        val byBatch = drawn.associateBy { it.batchId }
+        batchesFlow.update { all ->
+            all.map { batch -> byBatch[batch.id]?.let { batch.copy(remaining = batch.remaining + it.amount) } ?: batch }
+        }
+        draws.update { it - doseId }
+        return drawn.size
+    }
+
     override suspend fun removeBatch(batchId: StockBatchId) {
         batchesFlow.update { all -> all.filterNot { it.id == batchId } }
         draws.update { all ->

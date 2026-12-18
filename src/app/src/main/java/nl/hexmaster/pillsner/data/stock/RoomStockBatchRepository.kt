@@ -67,6 +67,14 @@ class RoomStockBatchRepository(
         )
     }
 
+    override suspend fun returnDraws(doseId: DoseId): Int {
+        // The cascade on stock_batches has already dropped any draw whose batch was removed, so
+        // every draw read here still has a batch to go back to.
+        val returned = drawDao.drawsFor(doseId.value).count { dao.addToRemaining(it.batchId, it.amountValue) }
+        drawDao.deleteFor(doseId.value)
+        return returned
+    }
+
     override suspend fun removeBatch(batchId: StockBatchId) {
         dao.delete(batchId.value)
     }

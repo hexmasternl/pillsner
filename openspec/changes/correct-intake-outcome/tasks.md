@@ -13,7 +13,7 @@
 
 ## 3. Domain: record draws, correct intakes
 
-- [ ] 3.1 Add `correctedAt: Instant?` (default null) to `Intake` and map it through `RoomDoseRepository` and `InMemoryDoseRepository`. Verify the existing unit tests still pass.
+- [x] 3.1 Add `correctedAt: Instant?` (default null) to `Intake` and map it through `RoomDoseRepository` and `InMemoryDoseRepository`. Verify the existing unit tests still pass.
 - [ ] 3.2 Make `consumeFefo`'s result expose what each batch gave (including whole-pill round-up), and make `ConsumeStockOnTaken.deduct` take the dose id and record the draws in the same transaction. Verify with `FefoConsumptionTest` (spanning, exact-fit and whole-pill cases report their draws) and `ConsumeStockOnTakenTest`/`AnswerDoseTest` (a reminder take writes draws, and skip/snooze write none).
 - [ ] 3.3 Add `DoseRepository.correctIntake` and the draw operations to the domain repository contracts, with KDoc on the compare-and-set behaviour. Verify both repository implementations compile and the in-memory one is covered by `CorrectIntakeTest`.
 - [ ] 3.4 Implement `CorrectIntake(doseId, choice, expected, openedAt)`. It checks the 14-day local-date window as of `openedAt`, maps the choice (I took it → TAKEN at the scheduled moment; I didn't take it → SKIPPED at now), does the guarded update, returns or deducts stock in one transaction, flags the stock warning after commit for a correction to taken, and returns `Corrected | Unchanged | Changed`. Verify the 1.1 tests now pass, plus new cases:

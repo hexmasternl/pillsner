@@ -123,7 +123,13 @@ internal fun DoseEntity.toDomain(): Dose = Dose(
     medicationName = medicationName,
     amount = Quantity(amountValue, DoseUnit.valueOf(amountUnit)),
     scheduledAt = scheduledAt,
-    intake = outcome?.let { Intake(IntakeOutcome.valueOf(it), checkNotNull(recordedAt) { "Dose $id has an outcome but no moment" }) },
+    intake = outcome?.let {
+        Intake(
+            outcome = IntakeOutcome.valueOf(it),
+            recordedAt = checkNotNull(recordedAt) { "Dose $id has an outcome but no moment" },
+            correctedAt = correctedAt,
+        )
+    },
     snoozedUntil = snoozedUntil,
     plannedAt = plannedAt,
     firstRemindedAt = firstRemindedAt,

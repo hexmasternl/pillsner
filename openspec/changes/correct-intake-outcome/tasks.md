@@ -6,7 +6,7 @@
 
 ## 2. Schema: corrected marker and stock draws (room-schema-change skill)
 
-- [ ] 2.1 Add `corrected_at` to `DoseEntity` and a `StockDrawEntity`/`StockDrawDao` for `stock_draws(dose_id, batch_id, amount_value, amount_unit)`, primary key `(dose_id, batch_id)`, both foreign keys `ON DELETE CASCADE`, indexed on `batch_id`. Verify `./gradlew :app:kspDebugKotlin` succeeds.
+- [x] 2.1 Add `corrected_at` to `DoseEntity` and a `StockDrawEntity`/`StockDrawDao` for `stock_draws(dose_id, batch_id, amount_value, amount_unit)`, primary key `(dose_id, batch_id)`, both foreign keys `ON DELETE CASCADE`, indexed on `batch_id`. Verify `./gradlew :app:kspDebugKotlin` succeeds.
 - [ ] 2.2 Write `MIGRATION_6_7`, add it to `Migrations.ALL`, bump `PillsnerDatabase.VERSION` to 7 and commit the exported `schemas/.../7.json`. Verify the new `PillsnerDatabaseMigrationTest` case passes: v6 data with taken, skipped and missed doses and stock batches survives, `corrected_at` is null and `stock_draws` is empty.
 - [ ] 2.3 Add the guarded `DoseDao.correctIntake(id, expected, outcome, recordedAt, correctedAt): Int` (`WHERE id = ? AND outcome = ?`), `StockBatchDao.addToRemaining(batchId, amount)` and the draw queries. Verify with `DoseDaoTest` (a stale expected outcome updates 0 rows) and `StockBatchDaoTest`/a new `StockDrawDaoTest` (removing a batch or purging a dose drops its draws).
 - [ ] 2.4 Confirm app reset and the history purge leave no orphaned draws, and that the backup export still writes format 1 unchanged. Verify with the existing reset, retention and backup tests plus one assertion each on `stock_draws`, and a backup round-trip case showing a dose corrected to taken comes back with no corrected mark.

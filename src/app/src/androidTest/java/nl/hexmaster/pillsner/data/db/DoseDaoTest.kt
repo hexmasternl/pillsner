@@ -547,6 +547,71 @@ class DoseDaoTest {
         )
     }
 
+    @Test
+    fun correctingAnAnsweredDose_whileItIsStillWhatWasSeen_changesItAndMarksIt() = runBlocking {
+        val id = medications.add(medication())
+        doses.insertPlanned(listOf(planned(id, morning)), plannedAt = plannedBeforeDue)
+        val doseId = doses.pending().single().id
+        doses.recordIntake(doseId, IntakeOutcome.MISSED, morning.plusSeconds(3_600))
+        val correctedAt = evening.plusSeconds(60)
+
+        val changed = database.doseDao().correctIntake(
+            id = doseId.value,
+            expected = IntakeOutcome.MISSED.name,
+            outcome = IntakeOutcome.TAKEN.name,
+            recordedAt = morning,
+            correctedAt = correctedAt,
+        )
+
+        assertEquals(1, changed)
+        val row = checkNotNull(database.doseDao().get(doseId.value))
+        assertEquals(IntakeOutcome.TAKEN.name, row.outcome)
+        assertEquals(morning, row.recordedAt)
+        assertEquals(correctedAt, row.correctedAt)
+    }
+
+    @Test
+    fun correctingAgainstAStaleOutcome_updatesNoRow() = runBlocking {
+        val id = medications.add(medication())
+        doses.insertPlanned(listOf(planned(id, morning)), plannedAt = plannedBeforeDue)
+        val doseId = doses.pending().single().id
+        val skippedAt = morning.plusSeconds(600)
+        // The sheet was opened while the dose read missed; it has been answered skipped since.
+        doses.recordIntake(doseId, IntakeOutcome.SKIPPED, skippedAt)
+
+        val changed = database.doseDao().correctIntake(
+            id = doseId.value,
+            expected = IntakeOutcome.MISSED.name,
+            outcome = IntakeOutcome.TAKEN.name,
+            recordedAt = morning,
+            correctedAt = evening,
+        )
+
+        assertEquals(0, changed)
+        val row = checkNotNull(database.doseDao().get(doseId.value))
+        assertEquals(IntakeOutcome.SKIPPED.name, row.outcome)
+        assertEquals(skippedAt, row.recordedAt)
+        assertNull(row.correctedAt)
+    }
+
+    @Test
+    fun correctingAPendingDose_updatesNoRow() = runBlocking {
+        val id = medications.add(medication())
+        doses.insertPlanned(listOf(planned(id, morning)), plannedAt = plannedBeforeDue)
+        val doseId = doses.pending().single().id
+
+        val changed = database.doseDao().correctIntake(
+            id = doseId.value,
+            expected = IntakeOutcome.MISSED.name,
+            outcome = IntakeOutcome.SKIPPED.name,
+            recordedAt = evening,
+            correctedAt = evening,
+        )
+
+        assertEquals("A null outcome never equals the expected one", 0, changed)
+        assertTrue(checkNotNull(doses.get(doseId)).isPending)
+    }
+
     private fun medication() = NewMedication(
         name = "Ibuprofen",
         defaultDose = mg40,

@@ -21,6 +21,7 @@ import nl.hexmaster.pillsner.domain.repository.BatchRemainingUpdate
 import nl.hexmaster.pillsner.domain.stock.AddStockBatch
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -104,6 +105,34 @@ class StockBatchDaoTest {
         assertEquals("An exhausted batch is kept", 2, stored.size)
         assertEquals(0, BigDecimal.ZERO.compareTo(stored.first { it.id == sooner.id }.remaining))
         assertEquals(later.remaining, stored.first { it.id == later.id }.remaining)
+    }
+
+    @Test
+    fun addingBackToABatch_keepsTheExactDecimal_andLeavesOtherBatchesAlone() = runBlocking {
+        val id = addMedication()
+        batches.addBatch(id, Quantity.of("0.5", DoseUnit.MILLIGRAM), BigDecimal.ONE, LocalDate.of(2027, 1, 1), addedAt)
+        batches.addBatch(id, Quantity.of("30", DoseUnit.MILLIGRAM), BigDecimal.ONE, LocalDate.of(2027, 6, 1), addedAt)
+        val (sooner, later) = batches.batches(id)
+
+        val added = database.stockBatchDao().addToRemaining(sooner.id.value, BigDecimal("2.25"))
+
+        assertTrue(added)
+        val stored = batches.batches(id)
+        assertEquals(BigDecimal("2.75"), stored.first { it.id == sooner.id }.remaining)
+        assertEquals(later.remaining, stored.first { it.id == later.id }.remaining)
+    }
+
+    @Test
+    fun addingBackToABatchThatIsGone_writesNothing() = runBlocking {
+        val id = addMedication()
+        batches.addBatch(id, Quantity.of("5", DoseUnit.MILLIGRAM), BigDecimal.ONE, LocalDate.of(2027, 1, 1), addedAt)
+        val batch = batches.batches(id).single()
+        batches.removeBatch(batch.id)
+
+        val added = database.stockBatchDao().addToRemaining(batch.id.value, BigDecimal.ONE)
+
+        assertFalse(added)
+        assertTrue(batches.batches(id).isEmpty())
     }
 
     @Test

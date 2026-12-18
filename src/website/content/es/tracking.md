@@ -33,6 +33,13 @@ params:
         - "Un gráfico de precisión de horario muestra, de media, cuánto te alejaste de la hora prevista al tomar tus dosis: cuanto más bajo, mejor"
         - "Un año móvil de tomas guardado en tu dispositivo; las más antiguas se eliminan automáticamente"
         - "Útil para llevar a una consulta, sin enviar nada a ningún sitio"
+    - heading: "Corregir una respuesta equivocada"
+      body: "¿Tocaste la respuesta equivocada, o te tomaste el medicamento sin responder a tiempo? Historial de uso muestra tus tomas de los últimos 14 días, las más recientes primero, con lo que se registró y cuándo hiciste cada una. Toca una toma para cambiar su resultado a Ya la tomé o No la tomé."
+      points:
+        - "Cada toma muestra la hora en que la hiciste y cuánto antes o tarde fue, o si fue a tiempo"
+        - "Las tomas de los últimos 14 días se pueden cambiar; una toma que aún no has respondido se responde desde su notificación"
+        - "Una toma cambiada se marca como corregida, y las existencias se devuelven o se descuentan para que cuadren"
+        - "Una toma corregida a Ya la tomé cuenta como tomada, pero no en el gráfico de precisión de horario, porque nunca se registró cuándo la hiciste"
     - heading: "Sigue siendo tuyo"
       body: "Tu historial de tomas nunca sale de tu teléfono. No hay cuenta ni copia en la nube, y nadie más puede verlo."
       link:

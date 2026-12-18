@@ -7,17 +7,25 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import nl.hexmaster.pillsner.data.db.StockBatchDao
 import nl.hexmaster.pillsner.data.db.StockBatchEntity
+import nl.hexmaster.pillsner.data.db.StockDrawDao
+import nl.hexmaster.pillsner.data.db.StockDrawEntity
+import nl.hexmaster.pillsner.domain.model.DoseId
 import nl.hexmaster.pillsner.domain.model.DoseUnit
 import nl.hexmaster.pillsner.domain.model.MedicationId
 import nl.hexmaster.pillsner.domain.model.Quantity
 import nl.hexmaster.pillsner.domain.model.StockBatch
 import nl.hexmaster.pillsner.domain.model.StockBatchId
+import nl.hexmaster.pillsner.domain.repository.BatchDraw
 import nl.hexmaster.pillsner.domain.repository.BatchRemainingUpdate
 import nl.hexmaster.pillsner.domain.repository.StockBatchRepository
 
-/** The wired [StockBatchRepository]: every stock batch, kept on the device by Room. */
+/**
+ * The wired [StockBatchRepository]: every stock batch, and what each taken dose drew from it, kept
+ * on the device by Room.
+ */
 class RoomStockBatchRepository(
     private val dao: StockBatchDao,
+    private val drawDao: StockDrawDao,
 ) : StockBatchRepository {
 
     override fun observeBatches(medicationId: MedicationId): Flow<List<StockBatch>> =
@@ -50,6 +58,21 @@ class RoomStockBatchRepository(
 
     override suspend fun applyConsumption(updates: List<BatchRemainingUpdate>) {
         dao.applyConsumption(updates.map { StockBatchDao.RemainingUpdate(it.batchId.value, it.remaining) })
+    }
+
+    override suspend fun recordDraws(doseId: DoseId, draws: List<BatchDraw>) {
+        if (draws.isEmpty()) return
+        drawDao.insert(
+            draws.map { StockDrawEntity(doseId.value, it.batchId.value, it.amount, it.unit.name) },
+        )
+    }
+
+    override suspend fun returnDraws(doseId: DoseId): Int {
+        // The cascade on stock_batches has already dropped any draw whose batch was removed, so
+        // every draw read here still has a batch to go back to.
+        val returned = drawDao.drawsFor(doseId.value).count { dao.addToRemaining(it.batchId, it.amountValue) }
+        drawDao.deleteFor(doseId.value)
+        return returned
     }
 
     override suspend fun removeBatch(batchId: StockBatchId) {

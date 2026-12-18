@@ -1,6 +1,7 @@
 package nl.hexmaster.pillsner.domain.stock
 
 import java.time.LocalDate
+import nl.hexmaster.pillsner.domain.model.DoseId
 import nl.hexmaster.pillsner.domain.model.MedicationId
 import nl.hexmaster.pillsner.domain.model.Quantity
 import nl.hexmaster.pillsner.domain.repository.MedicationRepository
@@ -19,11 +20,11 @@ data class TakenStockEffect(val medicationId: MedicationId, val firstDrawnExpiry
  * What happens to a medicine's stock when one of its doses is recorded taken
  * (`medicine-stock-tracking`'s "First-expiry-first-out consumption" requirement).
  *
- * The one integration point every surface that can answer a dose taken shares: the dose detail
- * screen, the reminder notification, and a bridged wearable answer all funnel through
- * [nl.hexmaster.pillsner.domain.intake.AnswerDose], which calls this for every taken outcome. A
- * medicine with no stock batches, or whose dose amount does not share its stock's unit, is left
- * completely untouched.
+ * The one integration point every surface that can record a dose taken shares: the dose detail
+ * screen, the reminder notification and a bridged wearable answer all funnel through
+ * [nl.hexmaster.pillsner.domain.intake.AnswerDose], and a correction to taken through
+ * [nl.hexmaster.pillsner.domain.intake.CorrectIntake]. A medicine with no stock batches, or whose
+ * dose amount does not share its stock's unit, is left completely untouched.
  *
  * It comes in two halves because they belong on opposite sides of a commit: [deduct] is a
  * read-modify-write of the batches and runs inside the transaction that records the intake;
@@ -37,13 +38,15 @@ class ConsumeStockOnTaken(
     private val evaluateStockWarning: EvaluateStockWarning,
 ) {
     /**
-     * Deducts [amount] from the medicine's stock, first-expiry-first-out. Must run inside the same
+     * Deducts [amount] from the medicine's stock, first-expiry-first-out, and records against
+     * [doseId] what each batch gave (`intake-correction`, design D4), so a later correction away
+     * from taken can give exactly that back. Must run inside the same
      * [nl.hexmaster.pillsner.domain.repository.TransactionRunner] transaction as the intake write,
-     * so the batches read here cannot change before the new amounts are written back.
+     * so the batches read here cannot change before the new amounts and the draws are written.
      *
      * @return what the deduction drew from, or null when the medicine is not under stock tracking.
      */
-    suspend fun deduct(medicationId: MedicationId?, amount: Quantity): TakenStockEffect? {
+    suspend fun deduct(doseId: DoseId, medicationId: MedicationId?, amount: Quantity): TakenStockEffect? {
         if (medicationId == null) return null
         val medication = medicationRepository.get(medicationId) ?: return null
         // Stock is recorded in the medicine's own default dose unit (see AddStockBatch); a dose
@@ -55,6 +58,7 @@ class ConsumeStockOnTaken(
 
         val consumption = consumeFefo(batches, amount.value)
         stockBatchRepository.applyConsumption(consumption.updates)
+        stockBatchRepository.recordDraws(doseId, consumption.draws)
         return TakenStockEffect(medicationId, consumption.firstDrawn?.expiryDate)
     }
 
@@ -66,7 +70,7 @@ class ConsumeStockOnTaken(
     }
 
     /** [deduct] then [flagWarning], for a caller that has no intake write of its own to join. */
-    suspend operator fun invoke(medicationId: MedicationId?, amount: Quantity) {
-        deduct(medicationId, amount)?.let { flagWarning(it) }
+    suspend operator fun invoke(doseId: DoseId, medicationId: MedicationId?, amount: Quantity) {
+        deduct(doseId, medicationId, amount)?.let { flagWarning(it) }
     }
 }

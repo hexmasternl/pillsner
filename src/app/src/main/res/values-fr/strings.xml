@@ -495,8 +495,44 @@
     <string name="usage_history_timing_caption">Moins, c\'est mieux</string>
     <string name="usage_history_timing_bar_day">%1$s, %2$s d\'écart avec l\'horaire en moyenne, sur %3$s</string>
     <string name="usage_history_timing_bar_week">Semaine du %1$s, %2$s d\'écart avec l\'horaire en moyenne, sur %3$s</string>
-    <string name="usage_history_timing_bar_day_empty">%1$s, aucune dose prise enregistrée</string>
-    <string name="usage_history_timing_bar_week_empty">Semaine du %1$s, aucune dose prise enregistrée</string>
+    <string name="usage_history_timing_bar_day_no_taken_time">%1$s, aucune dose avec une heure de prise enregistrée</string>
+    <string name="usage_history_timing_bar_week_no_taken_time">Semaine du %1$s, aucune dose avec une heure de prise enregistrée</string>
+
+    <string name="usage_history_recent_title">Doses récentes</string>
+    <string name="usage_history_recent_caption">Les 14 derniers jours, les plus récentes d\'abord</string>
+    <string name="usage_history_recent_empty">Aucune dose ces 14 derniers jours.</string>
+    <string name="usage_history_recent_scheduled">%1$s à %2$s</string>
+    <string name="usage_history_recent_taken_at">Prise à %1$s, %2$s</string>
+    <string name="usage_history_recent_on_time">à l\'heure</string>
+    <plurals name="usage_history_recent_minutes_early">
+        <item quantity="one">%1$d minute en avance</item>
+        <item quantity="other">%1$d minutes en avance</item>
+    </plurals>
+    <plurals name="usage_history_recent_minutes_late">
+        <item quantity="one">%1$d minute en retard</item>
+        <item quantity="other">%1$d minutes en retard</item>
+    </plurals>
+    <plurals name="usage_history_recent_hours_early">
+        <item quantity="one">%1$d heure en avance</item>
+        <item quantity="other">%1$d heures en avance</item>
+    </plurals>
+    <plurals name="usage_history_recent_hours_late">
+        <item quantity="one">%1$d heure en retard</item>
+        <item quantity="other">%1$d heures en retard</item>
+    </plurals>
+    <plurals name="usage_history_recent_hours">
+        <item quantity="one">%1$d heure</item>
+        <item quantity="other">%1$d heures</item>
+    </plurals>
+    <string name="usage_history_recent_hours_minutes_early">%1$s %2$s en avance</string>
+    <string name="usage_history_recent_hours_minutes_late">%1$s %2$s en retard</string>
+    <string name="usage_history_recent_corrected">Résultat corrigé</string>
+    <string name="usage_history_recent_row_description">%1$s, %2$s, %3$s</string>
+    <string name="usage_history_recent_row_description_with_detail">%1$s, %2$s, %3$s, %4$s</string>
+    <string name="usage_history_recent_change_outcome">Modifier le résultat</string>
+    <string name="usage_history_correction_title">As-tu pris cette dose ?</string>
+    <string name="usage_history_correction_did_not_take">Je ne l\'ai pas pris</string>
+    <string name="usage_history_correction_changed">Cette dose a été modifiée entre-temps.</string>
 
     <string name="medicine_stock_header">Stock</string>
     <string name="medicine_stock_none">Aucun stock n\'est suivi pour ce médicament.</string>

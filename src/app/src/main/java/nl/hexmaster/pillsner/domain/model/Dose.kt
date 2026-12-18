@@ -18,9 +18,24 @@ enum class IntakeOutcome {
  * The recorded outcome of a dose.
  *
  * @property recordedAt for [IntakeOutcome.TAKEN] the moment the user confirmed it, which is what
- *   adherence is measured against; for the other outcomes the moment the outcome was settled.
+ *   adherence is measured against; for the other outcomes the moment the outcome was settled. For
+ *   a dose corrected to taken it is the scheduled moment, a stand-in rather than an observed time.
+ * @property correctedAt when the outcome was last changed by a correction (`intake-correction`), or
+ *   null when nobody corrected it. A corrected dose keeps it on later corrections. Device-only: a
+ *   backup does not carry it, so a restored dose reads as never corrected.
  */
-data class Intake(val outcome: IntakeOutcome, val recordedAt: Instant)
+data class Intake(
+    val outcome: IntakeOutcome,
+    val recordedAt: Instant,
+    val correctedAt: Instant? = null,
+) {
+    /**
+     * True for a dose recorded taken whose [recordedAt] is a real taken time, so it belongs in the
+     * timing-accuracy figures. A dose corrected to taken only carries its scheduled moment.
+     */
+    val hasObservedTakenTime: Boolean
+        get() = outcome == IntakeOutcome.TAKEN && correctedAt == null
+}
 
 /**
  * One planned intake of a medication, and what became of it.

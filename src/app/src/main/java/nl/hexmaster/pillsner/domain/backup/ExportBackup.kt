@@ -54,7 +54,9 @@ class ExportBackup(
                     amount = dose.amount,
                     scheduledAt = dose.scheduledAt,
                     plannedAt = dose.plannedAt,
-                    intake = dose.intake,
+                    // The corrected mark is device-only (intake-correction design D7): format 1
+                    // has no field for it, so the snapshot leaves it out too.
+                    intake = dose.intake?.copy(correctedAt = null),
                     snoozedUntil = dose.snoozedUntil,
                     firstRemindedAt = dose.firstRemindedAt,
                     lastRemindedAt = dose.lastRemindedAt,

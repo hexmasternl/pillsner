@@ -38,6 +38,10 @@ params:
     - question: "Qual é a diferença entre uma toma saltada e uma falhada?"
       answer:
         - "Uma toma saltada é uma a que respondeu deliberadamente com Não vou tomar. Uma toma falhada é uma a que nunca respondeu, que se torna falhada quando a toma seguinte está prevista ou 24 horas depois, o que ocorrer primeiro."
+    - question: "Dei a resposta errada para uma toma. Posso alterá-la?"
+      answer:
+        - "Sim, para as tomas dos últimos 14 dias. Abra o medicamento, escolha Histórico de utilização no seu menu e toque na toma em Doses recentes. Escolha Tomei ou Não tomei e toque em Guardar."
+        - "Tomei regista a toma como feita à hora prevista; Não tomei regista-a como saltada. Se controlar o stock, o Pillsner repõe ou desconta os comprimidos em conformidade. A toma fica marcada como corrigida, para que o histórico se mantenha honesto."
     - question: "O Pillsner controla o stock ou lembra-me de encomendar uma receita?"
       answer:
         - "Controla o stock, se quiser. Adicione stock a um medicamento e o Pillsner desconta cada toma, a começar pelo lote que expira primeiro. Quando o que resta não chegar para a próxima semana, avisa-o, para que possa tratar da receita a tempo."

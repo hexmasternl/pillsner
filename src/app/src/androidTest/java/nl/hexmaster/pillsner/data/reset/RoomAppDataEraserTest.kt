@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import java.math.BigDecimal
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
@@ -12,6 +13,8 @@ import kotlinx.coroutines.runBlocking
 import nl.hexmaster.pillsner.data.RoomDoseRepository
 import nl.hexmaster.pillsner.data.RoomMedicationRepository
 import nl.hexmaster.pillsner.data.db.PillsnerDatabase
+import nl.hexmaster.pillsner.data.db.StockBatchEntity
+import nl.hexmaster.pillsner.data.db.StockDrawEntity
 import nl.hexmaster.pillsner.domain.model.DoseUnit
 import nl.hexmaster.pillsner.domain.model.IntakeOutcome
 import nl.hexmaster.pillsner.domain.model.MedicationId
@@ -69,6 +72,31 @@ class RoomAppDataEraserTest {
         assertEquals(0, rowsIn("medications"))
         assertEquals("Schedules go with their medicine", 0, rowsIn("schedules"))
         assertEquals(null, doses.earliestScheduledAt(id))
+    }
+
+    @Test
+    fun erasing_leavesNoStockBatchOrDrawBehind() = runBlocking {
+        val id = seedEverything()
+        val taken = doses.observeHistoryFor(id, morning, morning.plusSeconds(1)).first().single()
+        database.stockBatchDao().insert(
+            StockBatchEntity(
+                medicationId = id.value,
+                remainingValue = BigDecimal("960"),
+                remainingUnit = DoseUnit.MILLIGRAM.name,
+                strengthPerUnit = BigDecimal.ONE,
+                expiryDate = LocalDate.of(2027, 6, 30),
+                addedAt = plannedBeforeDue,
+            ),
+        )
+        val batchId = database.stockBatchDao().batches(id.value).single().id
+        database.stockDrawDao().insert(
+            listOf(StockDrawEntity(taken.id.value, batchId, BigDecimal("40"), DoseUnit.MILLIGRAM.name)),
+        )
+
+        eraser.eraseAll()
+
+        assertEquals(0, rowsIn("stock_batches"))
+        assertEquals("No draw is left orphaned", 0, rowsIn("stock_draws"))
     }
 
     @Test

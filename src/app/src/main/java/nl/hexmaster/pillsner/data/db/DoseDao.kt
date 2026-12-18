@@ -214,6 +214,30 @@ interface DoseDao {
     @Query("UPDATE doses SET outcome = :outcome, recorded_at = :at, snoozed_until = NULL WHERE id = :id")
     suspend fun setIntake(id: Long, outcome: String, at: Instant)
 
+    /**
+     * Changes an answered dose's outcome, but only while it is still [expected]: the
+     * compare-and-set behind `intake-correction`'s "A correction never overwrites a change the user
+     * did not see". A pending dose has a null outcome and never matches, so a correction can never
+     * answer a dose that a reminder is still waiting on.
+     *
+     * @return how many rows changed: 1 when the correction was applied, 0 when the dose is gone or
+     *   its outcome is no longer [expected].
+     */
+    @Query(
+        """
+        UPDATE doses
+        SET outcome = :outcome, recorded_at = :recordedAt, corrected_at = :correctedAt
+        WHERE id = :id AND outcome = :expected
+        """,
+    )
+    suspend fun correctIntake(
+        id: Long,
+        expected: String,
+        outcome: String,
+        recordedAt: Instant,
+        correctedAt: Instant,
+    ): Int
+
     /** A snooze is an acknowledgement, so it also puts the repeat sequence back to the start. */
     @Query("UPDATE doses SET snoozed_until = :until, reminder_count = 0 WHERE id = :id")
     suspend fun setSnooze(id: Long, until: Instant?)

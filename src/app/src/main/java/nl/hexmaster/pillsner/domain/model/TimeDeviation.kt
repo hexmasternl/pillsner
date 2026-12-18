@@ -9,6 +9,8 @@ import java.time.LocalDate
  *
  * @property averageMinutes null exactly when [takenCount] is zero: no data, not a zero-minute
  *   average.
+ * @property takenCount how many doses the average is over: taken doses with an observed taken
+ *   time only, so a dose corrected to taken is not counted (`intake-correction`).
  */
 data class TimeDeviationBucket(
     val start: LocalDate,

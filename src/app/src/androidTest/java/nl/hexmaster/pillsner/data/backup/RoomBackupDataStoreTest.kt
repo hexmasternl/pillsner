@@ -12,6 +12,8 @@ import kotlinx.coroutines.runBlocking
 import nl.hexmaster.pillsner.data.RoomDoseRepository
 import nl.hexmaster.pillsner.data.RoomMedicationRepository
 import nl.hexmaster.pillsner.data.db.PillsnerDatabase
+import nl.hexmaster.pillsner.data.db.StockBatchEntity
+import nl.hexmaster.pillsner.data.db.StockDrawEntity
 import nl.hexmaster.pillsner.domain.backup.BackupDose
 import nl.hexmaster.pillsner.domain.backup.BackupMedication
 import nl.hexmaster.pillsner.domain.backup.BackupSnapshot
@@ -68,7 +70,7 @@ class RoomBackupDataStoreTest {
 
         store.replaceAll(BackupSnapshot.EMPTY)
 
-        listOf("medications", "schedules", "stock_batches", "doses").forEach { table ->
+        listOf("medications", "schedules", "stock_batches", "doses", "stock_draws").forEach { table ->
             assertEquals("$table is empty", 0, rowsIn(table))
         }
     }
@@ -129,6 +131,60 @@ class RoomBackupDataStoreTest {
 
         assertTrue("The failure is reported", failure != null)
         assertEquals(before, ExportBackup(store, sequentialIds())())
+    }
+
+    @Test
+    fun aDoseCorrectedToTaken_comesBackFromAFormat1BackupAsAnOrdinaryTakenDose() = runBlocking {
+        // intake-correction, "The mark is not restored from a backup" (design D7): the corrected
+        // mark and the stock draws are device-only, so the file format stays at version 1.
+        val medications = RoomMedicationRepository(database.medicationDao())
+        val doses = RoomDoseRepository(database.doseDao())
+        val id = medications.add(
+            NewMedication(
+                name = "Fictorin",
+                defaultDose = tablet,
+                usedSince = LocalDate.of(2026, 9, 1),
+                useUntil = null,
+                prescribedBy = Prescriber.GENERAL_PRACTITIONER,
+                schedules = emptyList(),
+            ),
+        )
+        doses.insertPlanned(listOf(PlannedDose(id, "Fictorin", tablet, morning)), plannedAt = morning.minusSeconds(3_600))
+        val doseId = doses.pending().single().id
+        doses.recordIntake(doseId, IntakeOutcome.MISSED, morning.plusSeconds(7_200))
+        database.stockBatchDao().insert(
+            StockBatchEntity(
+                medicationId = id.value,
+                remainingValue = BigDecimal("19"),
+                remainingUnit = DoseUnit.TABLET.name,
+                strengthPerUnit = BigDecimal.ONE,
+                expiryDate = LocalDate.of(2027, 6, 30),
+                addedAt = morning.minusSeconds(86_400),
+            ),
+        )
+        val batchId = database.stockBatchDao().batches(id.value).single().id
+        database.stockDrawDao().insert(listOf(StockDrawEntity(doseId.value, batchId, BigDecimal.ONE, DoseUnit.TABLET.name)))
+        val corrected = database.doseDao().correctIntake(
+            id = doseId.value,
+            expected = IntakeOutcome.MISSED.name,
+            outcome = IntakeOutcome.TAKEN.name,
+            recordedAt = morning,
+            correctedAt = morning.plusSeconds(86_400),
+        )
+        assertEquals("The fixture is a corrected dose", 1, corrected)
+        val codec = BackupFileCodec(iterations = 100_000)
+        val passphrase = "correct horse battery".toCharArray()
+
+        val file = codec.encode(ExportBackup(store, sequentialIds())(), passphrase)
+        store.replaceAll(codec.decode(file, passphrase))
+
+        assertEquals(1, codec.inspect(file).formatVersion)
+        val restored = database.backupDao().doses().single()
+        assertEquals(IntakeOutcome.TAKEN.name, restored.outcome)
+        assertEquals("Taken at its scheduled moment", morning, restored.recordedAt)
+        assertNull("Not marked as corrected", restored.correctedAt)
+        assertEquals("The batch is restored", 1, rowsIn("stock_batches"))
+        assertEquals("Its draws are not", 0, rowsIn("stock_draws"))
     }
 
     private fun populated() = BackupSnapshot(

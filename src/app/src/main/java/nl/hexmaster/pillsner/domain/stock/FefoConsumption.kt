@@ -4,6 +4,7 @@ import java.math.BigDecimal
 import java.math.RoundingMode
 import nl.hexmaster.pillsner.domain.model.StockBatch
 import nl.hexmaster.pillsner.domain.model.isWholePill
+import nl.hexmaster.pillsner.domain.repository.BatchDraw
 import nl.hexmaster.pillsner.domain.repository.BatchRemainingUpdate
 
 /**
@@ -21,12 +22,16 @@ import nl.hexmaster.pillsner.domain.repository.BatchRemainingUpdate
  *   classifies (`medicine-stock-tracking`'s "Expiry-at-use warning" requirement). Once a dose
  *   exhausts that batch, it no longer counts as the soonest-expiring batch with stock, so it cannot
  *   be recovered from the batches afterwards.
+ * @property draws what each batch gave, in the batch's own unit, whole-pill round-up included; only
+ *   batches that gave something. Recorded with the dose so a correction away from taken can give
+ *   exactly this back (`intake-correction`, design D4).
  */
 data class StockConsumption(
     val updates: List<BatchRemainingUpdate>,
     val consumed: BigDecimal,
     val firstDrawn: StockBatch? = null,
     val shortfall: BigDecimal = BigDecimal.ZERO,
+    val draws: List<BatchDraw> = emptyList(),
 )
 
 /**
@@ -73,6 +78,7 @@ fun consumeFefo(batches: List<StockBatch>, doseAmount: BigDecimal): StockConsump
 
     var owedInDoseUnits = doseAmount
     val updates = mutableListOf<BatchRemainingUpdate>()
+    val draws = mutableListOf<BatchDraw>()
     var consumedInDoseUnits = BigDecimal.ZERO
 
     for (batch in drawOrder) {
@@ -85,6 +91,7 @@ fun consumeFefo(batches: List<StockBatch>, doseAmount: BigDecimal): StockConsump
         // common case free of extra decimal places.
         val takenInDoseUnits = if (hasNoConversion(batch)) takenInBatchUnits else takenInBatchUnits * batch.strengthPerUnit
         updates += BatchRemainingUpdate(batch.id, available - takenInBatchUnits)
+        if (takenInBatchUnits > BigDecimal.ZERO) draws += BatchDraw(batch.id, takenInBatchUnits, batch.unit)
         consumedInDoseUnits += takenInDoseUnits
         // A batch that covers the dose settles it. That covers a whole pill worth more than was owed,
         // and whatever rounding down left behind in a continuous batch, which is below the
@@ -97,6 +104,7 @@ fun consumeFefo(batches: List<StockBatch>, doseAmount: BigDecimal): StockConsump
         consumed = consumedInDoseUnits,
         firstDrawn = drawOrder.firstOrNull().takeIf { updates.isNotEmpty() },
         shortfall = owedInDoseUnits.max(BigDecimal.ZERO),
+        draws = draws,
     )
 }
 

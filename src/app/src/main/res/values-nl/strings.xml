@@ -494,8 +494,44 @@
     <string name="usage_history_timing_caption">Lager is beter</string>
     <string name="usage_history_timing_bar_day">%1$s, gemiddeld %2$s afwijking van het schema, over %3$s</string>
     <string name="usage_history_timing_bar_week">Week van %1$s, gemiddeld %2$s afwijking van het schema, over %3$s</string>
-    <string name="usage_history_timing_bar_day_empty">%1$s, geen ingenomen doses geregistreerd</string>
-    <string name="usage_history_timing_bar_week_empty">Week van %1$s, geen ingenomen doses geregistreerd</string>
+    <string name="usage_history_timing_bar_day_no_taken_time">%1$s, geen dosis met een vastgelegde innametijd</string>
+    <string name="usage_history_timing_bar_week_no_taken_time">Week van %1$s, geen dosis met een vastgelegde innametijd</string>
+
+    <string name="usage_history_recent_title">Recente doses</string>
+    <string name="usage_history_recent_caption">De laatste 14 dagen, nieuwste eerst</string>
+    <string name="usage_history_recent_empty">Geen doses in de laatste 14 dagen.</string>
+    <string name="usage_history_recent_scheduled">%1$s om %2$s</string>
+    <string name="usage_history_recent_taken_at">Ingenomen om %1$s, %2$s</string>
+    <string name="usage_history_recent_on_time">op tijd</string>
+    <plurals name="usage_history_recent_minutes_early">
+        <item quantity="one">%1$d minuut te vroeg</item>
+        <item quantity="other">%1$d minuten te vroeg</item>
+    </plurals>
+    <plurals name="usage_history_recent_minutes_late">
+        <item quantity="one">%1$d minuut te laat</item>
+        <item quantity="other">%1$d minuten te laat</item>
+    </plurals>
+    <plurals name="usage_history_recent_hours_early">
+        <item quantity="one">%1$d uur te vroeg</item>
+        <item quantity="other">%1$d uur te vroeg</item>
+    </plurals>
+    <plurals name="usage_history_recent_hours_late">
+        <item quantity="one">%1$d uur te laat</item>
+        <item quantity="other">%1$d uur te laat</item>
+    </plurals>
+    <plurals name="usage_history_recent_hours">
+        <item quantity="one">%1$d uur</item>
+        <item quantity="other">%1$d uur</item>
+    </plurals>
+    <string name="usage_history_recent_hours_minutes_early">%1$s %2$s te vroeg</string>
+    <string name="usage_history_recent_hours_minutes_late">%1$s %2$s te laat</string>
+    <string name="usage_history_recent_corrected">Uitkomst aangepast</string>
+    <string name="usage_history_recent_row_description">%1$s, %2$s, %3$s</string>
+    <string name="usage_history_recent_row_description_with_detail">%1$s, %2$s, %3$s, %4$s</string>
+    <string name="usage_history_recent_change_outcome">Uitkomst wijzigen</string>
+    <string name="usage_history_correction_title">Heb je deze dosis ingenomen?</string>
+    <string name="usage_history_correction_did_not_take">Niet ingenomen</string>
+    <string name="usage_history_correction_changed">Deze dosis is intussen gewijzigd.</string>
 
     <string name="medicine_stock_header">Voorraad</string>
     <string name="medicine_stock_none">Voor dit medicijn wordt geen voorraad bijgehouden.</string>

@@ -97,6 +97,27 @@ class ExportBackupTest {
     }
 
     @Test
+    fun `a dose corrected to taken exports as an ordinary taken dose, without its corrected mark`() = runBlocking {
+        // intake-correction design D7: the mark is device-only, so the snapshot holds exactly what
+        // a format 1 file can carry and a file round-trip compares equal.
+        val correctedAt = morning.plusSeconds(86_400)
+        val dose = Dose(
+            DoseId(1),
+            MedicationId(1),
+            "Fictorin",
+            TestFixtures.mg40,
+            morning,
+            intake = Intake(IntakeOutcome.TAKEN, morning, correctedAt = correctedAt),
+        )
+
+        val exported = ExportBackup(storeHolding(StoredDataset(listOf(TestFixtures.medication()), emptyList(), listOf(dose))))()
+            .doses.single()
+
+        assertEquals(Intake(IntakeOutcome.TAKEN, morning), exported.intake)
+        assertNull(exported.intake?.correctedAt)
+    }
+
+    @Test
     fun `two exports of the same data use fresh ids each time`() = runBlocking {
         val store = storeHolding(StoredDataset(listOf(TestFixtures.medication()), emptyList(), emptyList()))
 

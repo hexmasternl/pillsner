@@ -1,6 +1,11 @@
 package nl.hexmaster.pillsner.ui.medicines.history
 
 import java.time.LocalDate
+import java.time.LocalDateTime
+import nl.hexmaster.pillsner.domain.model.DoseId
+import nl.hexmaster.pillsner.domain.model.DoseUnit
+import nl.hexmaster.pillsner.domain.model.IntakeOutcome
+import nl.hexmaster.pillsner.domain.model.Quantity
 import nl.hexmaster.pillsner.domain.model.TimeDeviationBucket
 import nl.hexmaster.pillsner.domain.model.TimeDeviationHistory
 import nl.hexmaster.pillsner.domain.model.UsageBucket
@@ -53,6 +58,34 @@ object UsageHistoryPreviewData {
         val firstDay = today.minusDays(6)
         val buckets = (0..6).map { bucket(firstDay.plusDays(it.toLong())) }
         return history(UsagePeriod.WEEK, firstDay, buckets)
+    }
+
+    /**
+     * Recent doses with one row of every kind: not answered yet, late, on time, over an hour early,
+     * corrected to taken, skipped and missed.
+     */
+    fun recentDoses(): List<RecentDoseRow> {
+        val mg40 = Quantity.of("40", DoseUnit.MILLIGRAM)
+        fun at(daysAgo: Long, hour: Int, minute: Int = 0): LocalDateTime =
+            today.minusDays(daysAgo).atTime(hour, minute)
+        fun row(
+            id: Long,
+            scheduledAt: LocalDateTime,
+            outcome: IntakeOutcome?,
+            takenAt: LocalDateTime? = null,
+            difference: TimeDifference? = null,
+            isCorrected: Boolean = false,
+        ) = RecentDoseRow(DoseId(id), scheduledAt, mg40, outcome, takenAt, difference, isCorrected)
+
+        return listOf(
+            row(7, at(0, 8), null),
+            row(6, at(1, 20), IntakeOutcome.TAKEN, at(1, 20, 25), TimeDifference.Late(25)),
+            row(5, at(1, 8), IntakeOutcome.TAKEN, at(1, 8), TimeDifference.OnTime),
+            row(4, at(2, 10), IntakeOutcome.TAKEN, at(2, 8, 29), TimeDifference.Early(90)),
+            row(3, at(2, 8), IntakeOutcome.TAKEN, isCorrected = true),
+            row(2, at(3, 8), IntakeOutcome.SKIPPED),
+            row(1, at(4, 8), IntakeOutcome.MISSED),
+        )
     }
 
     /** The same week as [fullWeek], with a mix of populated and empty timing buckets. */

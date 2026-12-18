@@ -172,6 +172,7 @@ fun NavGraphBuilder.medicationFormGraph(
             MedicineHistoryScreen(
                 uiState = uiState,
                 onPeriodSelected = viewModel::onPeriodSelected,
+                onDoseSelected = viewModel::onDoseSelected,
                 onBack = { navController.popBackStack() },
             )
         }

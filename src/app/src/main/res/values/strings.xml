@@ -531,14 +531,10 @@
     <string name="usage_history_timing_bar_day">%1$s, %2$s off schedule on average, over %3$s</string>
     <!-- %1$s: the day the week starts on. %2$s: the average deviation. %3$s: the dose count. -->
     <string name="usage_history_timing_bar_week">Week of %1$s, %2$s off schedule on average, over %3$s</string>
-    <!-- %1$s: the day. -->
-    <string name="usage_history_timing_bar_day_empty">%1$s, no doses recorded taken</string>
-    <!-- %1$s: the day the week starts on. -->
-    <string name="usage_history_timing_bar_week_empty">Week of %1$s, no doses recorded taken</string>
-    <!-- Replaces usage_history_timing_bar_day_empty (correct-intake-outcome): a day whose only
-         dose was corrected to taken has no taken time, but a dose was taken. %1$s: the day. -->
+    <!-- A bucket with no dose that counts for the timing chart. Worded so a day whose only dose was
+         corrected to taken is not read as "none taken" (correct-intake-outcome). %1$s: the day. -->
     <string name="usage_history_timing_bar_day_no_taken_time">%1$s, no dose with a recorded taken time</string>
-    <!-- Replaces usage_history_timing_bar_week_empty. %1$s: the day the week starts on. -->
+    <!-- %1$s: the day the week starts on. -->
     <string name="usage_history_timing_bar_week_no_taken_time">Week of %1$s, no dose with a recorded taken time</string>
 
     <!-- Usage history: Recent doses and the correction sheet (correct-intake-outcome) -->

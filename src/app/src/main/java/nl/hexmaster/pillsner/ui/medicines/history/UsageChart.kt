@@ -300,8 +300,8 @@ private fun TimeDeviationBucket.spokenDescription(format: DateTimeFormatter): St
     val date = start.format(format)
     val minutes = averageMinutes
     return when {
-        minutes == null && isWeek -> stringResource(R.string.usage_history_timing_bar_week_empty, date)
-        minutes == null -> stringResource(R.string.usage_history_timing_bar_day_empty, date)
+        minutes == null && isWeek -> stringResource(R.string.usage_history_timing_bar_week_no_taken_time, date)
+        minutes == null -> stringResource(R.string.usage_history_timing_bar_day_no_taken_time, date)
         isWeek -> stringResource(
             R.string.usage_history_timing_bar_week,
             date,

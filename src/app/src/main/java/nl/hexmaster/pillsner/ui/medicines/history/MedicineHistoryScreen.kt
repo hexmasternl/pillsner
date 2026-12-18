@@ -42,6 +42,7 @@ import java.text.NumberFormat
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import nl.hexmaster.pillsner.R
+import nl.hexmaster.pillsner.domain.model.DoseId
 import nl.hexmaster.pillsner.domain.model.TimeDeviationHistory
 import nl.hexmaster.pillsner.domain.model.UsageHistory
 import nl.hexmaster.pillsner.domain.model.UsagePeriod
@@ -71,15 +72,16 @@ object MedicineHistoryTestTags {
 /**
  * One medicine's record over a chosen period (app-medicine-usage-history design D6).
  *
- * Read-only by construction: the only control besides back is the period selector, and nothing on
- * the screen records, changes or removes anything. The medicine's name sits in the content rather
- * than in the app bar, so a long name wraps instead of being truncated.
+ * Below the figures sits the Recent doses list (intake-correction design D6). Tapping an answered
+ * dose there is the screen's one way to change a record. The medicine's name sits in the content
+ * rather than in the app bar, so a long name wraps instead of being truncated.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MedicineHistoryScreen(
     uiState: MedicineHistoryUiState,
     onPeriodSelected: (UsagePeriod) -> Unit,
+    onDoseSelected: (DoseId) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -164,6 +166,8 @@ fun MedicineHistoryScreen(
                         ?.takeIf { it.averageMinutes != null }
                         ?.let { TimeDeviationChartCard(it) }
                 }
+
+                RecentDosesSection(rows = uiState.recentDoses, onDoseSelected = onDoseSelected)
             }
         }
     }
@@ -388,9 +392,11 @@ private fun MedicineHistoryFullWeekPreview() {
                 period = UsagePeriod.WEEK,
                 history = UsageHistoryPreviewData.fullWeek(),
                 timeDeviation = UsageHistoryPreviewData.fullWeekTiming(),
+                recentDoses = UsageHistoryPreviewData.recentDoses(),
                 isLoading = false,
             ),
             onPeriodSelected = {},
+            onDoseSelected = {},
             onBack = {},
         )
     }
@@ -409,6 +415,7 @@ private fun MedicineHistorySparseThreeMonthsPreview() {
                 isLoading = false,
             ),
             onPeriodSelected = {},
+            onDoseSelected = {},
             onBack = {},
         )
     }
@@ -426,6 +433,7 @@ private fun MedicineHistoryEmptyPreview() {
                 isLoading = false,
             ),
             onPeriodSelected = {},
+            onDoseSelected = {},
             onBack = {},
         )
     }

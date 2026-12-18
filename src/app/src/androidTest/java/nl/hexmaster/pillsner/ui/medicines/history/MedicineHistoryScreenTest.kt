@@ -5,7 +5,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasContentDescription
@@ -40,6 +46,7 @@ import nl.hexmaster.pillsner.domain.model.MedicationId
 import nl.hexmaster.pillsner.domain.model.Quantity
 import nl.hexmaster.pillsner.domain.model.UsagePeriod
 import nl.hexmaster.pillsner.ui.theme.PillsnerTheme
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -89,8 +96,9 @@ class MedicineHistoryScreenTest {
         composeRule.onNodeWithTag(MedicineHistoryTestTags.SCHEDULED).assertIsDisplayed()
         composeRule.onNodeWithTag(MedicineHistoryTestTags.TAKEN).assertIsDisplayed()
         composeRule.onNodeWithText("Scheduled").assertIsDisplayed()
-        // "Taken" twice on purpose: the count above, and the legend row for the same category.
-        composeRule.onAllNodesWithText("Taken").assertCountEquals(2)
+        // "Taken" five times on purpose: the count above, the legend row for the same category,
+        // and the chips of the three taken rows in Recent doses.
+        composeRule.onAllNodesWithText("Taken").assertCountEquals(5)
     }
 
     @Test
@@ -209,7 +217,7 @@ class MedicineHistoryScreenTest {
 
         // Tuesday 8 September (today minus 6) holds no taken dose.
         composeRule.onNode(
-            hasContentDescription("${today.minusDays(6).format(longDate)}, no doses recorded taken"),
+            hasContentDescription("${today.minusDays(6).format(longDate)}, no dose with a recorded taken time"),
         ).assertIsDisplayed()
         // today minus 3 was taken ten minutes late: one dose backs its average.
         composeRule.onNode(
@@ -240,6 +248,133 @@ class MedicineHistoryScreenTest {
         // Timing chart: the busiest bucket averaged ten minutes off schedule.
         composeRule.onNodeWithText("10 minutes").performScrollTo().assertIsDisplayed()
         composeRule.onAllNodesWithText("0 minutes").onFirst().performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun aDayWhoseOnlyDoseWasCorrectedToTakenIsNotAnnouncedAsNoneTaken() {
+        showScreen(
+            doses = listOf(
+                takenWithDeviation(1, at(today.minusDays(3)), deviationMinutes = 10),
+                correctedToTaken(2, at(today.minusDays(3)).plusSeconds(HOUR)),
+                correctedToTaken(3, at(today.minusDays(2))),
+            ),
+        )
+
+        // The corrected dose on day -3 does not count: ten minutes over one dose.
+        composeRule.onNode(
+            hasContentDescription(
+                "${today.minusDays(3).format(longDate)}, 10 minutes off schedule on average, over 1 dose",
+            ),
+        ).assertExists()
+        // Day -2's only dose was corrected to taken: it has no taken time, but was not "none taken".
+        composeRule.onNode(
+            hasContentDescription("${today.minusDays(2).format(longDate)}, no dose with a recorded taken time"),
+        ).assertExists()
+    }
+
+    // --- Recent doses (intake-correction) ------------------------------------------------
+
+    @Test
+    fun recentDosesAreListedNewestFirst() {
+        showScreen(doses = threeTakenOfFourThisWeek())
+
+        composeRule.onNodeWithTag(RecentDosesTestTags.HEADER).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("The last 14 days, newest first").assertIsDisplayed()
+        val tops = listOf(4L, 3L, 2L, 1L).map { id ->
+            composeRule.onNodeWithTag(recentRow(id)).fetchSemanticsNode().positionInRoot.y
+        }
+        assertEquals(tops.sorted(), tops)
+    }
+
+    @Test
+    fun eachRowNamesTheMomentTheAmountAndTheOutcome() {
+        showScreen(doses = threeTakenOfFourThisWeek())
+
+        // Dose 3, two days ago at 08:00, was missed.
+        composeRule.onNodeWithTag(recentRow(3))
+            .performScrollTo()
+            .assert(hasContentDescription("${scheduledText(today.minusDays(2))}, 40 mg, Missed"))
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun aTakenRowShowsWhenItWasTakenAndHowFarOffThatWas() {
+        showScreen(
+            doses = listOf(
+                takenWithDeviation(1, at(today.minusDays(3)), deviationMinutes = 25),
+                takenWithDeviation(2, at(today.minusDays(2)), deviationMinutes = 0),
+                takenWithDeviation(3, at(today.minusDays(1)).plusSeconds(2 * HOUR), deviationMinutes = -90),
+                takenWithDeviation(4, at(today.minusDays(1)).plusSeconds(4 * HOUR), deviationMinutes = 120),
+            ),
+        )
+
+        composeRule.onNodeWithTag(recentRow(1)).performScrollTo()
+            .assert(hasContentDescription("Taken at ${time(8, 25)}, 25 minutes late", substring = true))
+        composeRule.onNodeWithTag(recentRow(2)).performScrollTo()
+            .assert(hasContentDescription("Taken at ${time(8, 0)}, on time", substring = true))
+        composeRule.onNodeWithTag(recentRow(3)).performScrollTo()
+            .assert(hasContentDescription("Taken at ${time(8, 30)}, 1 hour 30 minutes early", substring = true))
+        composeRule.onNodeWithTag(recentRow(4)).performScrollTo()
+            .assert(hasContentDescription("Taken at ${time(14, 0)}, 2 hours late", substring = true))
+        // The visible line says the same as the description.
+        composeRule.onNodeWithText("Taken at ${time(8, 25)}, 25 minutes late", useUnmergedTree = true)
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun aRowCorrectedToTakenSaysSoInsteadOfATakenTime() {
+        showScreen(doses = listOf(correctedToTaken(1, at(today.minusDays(2)))))
+
+        composeRule.onNodeWithTag(recentRow(1))
+            .performScrollTo()
+            .assert(
+                hasContentDescription("${scheduledText(today.minusDays(2))}, 40 mg, Taken, Outcome corrected"),
+            )
+        composeRule.onAllNodes(hasContentDescription("Taken at", substring = true)).assertCountEquals(0)
+    }
+
+    @Test
+    fun anAnsweredRowOffersChangeOutcomeAndAnUnansweredRowIsNotClickable() {
+        showScreen(
+            doses = listOf(
+                dose(1, at(today.minusDays(1)), IntakeOutcome.SKIPPED),
+                pending(2, at(today)),
+            ),
+        )
+
+        composeRule.onNodeWithTag(recentRow(1))
+            .performScrollTo()
+            .assertHasClickAction()
+            .assert(hasClickLabel("Change outcome"))
+        composeRule.onNodeWithTag(recentRow(2))
+            .performScrollTo()
+            .assert(hasContentDescription("Not answered yet", substring = true))
+            .assertHasNoClickAction()
+
+        composeRule.onNodeWithTag(recentRow(2)).performClick()
+        assertEquals(emptyList<DoseId>(), selectedDoses)
+        composeRule.onNodeWithTag(recentRow(1)).performClick()
+        assertEquals(listOf(DoseId(1)), selectedDoses)
+    }
+
+    @Test
+    fun withNothingInFourteenDaysTheSectionSaysSo() {
+        showScreen(doses = twoTakenLastMonth())
+
+        composeRule.onNodeWithTag(RecentDosesTestTags.EMPTY).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("No doses in the last 14 days.").assertIsDisplayed()
+    }
+
+    @Test
+    fun theRecentDosesStayTheSameWhenThePeriodChanges() {
+        showScreen(doses = threeTakenOfFourThisWeek() + twoTakenLastMonth())
+
+        composeRule.onNodeWithTag(period(UsagePeriod.THREE_MONTHS)).performClick()
+
+        composeRule.onNodeWithTag(recentRow(1)).performScrollTo().assertIsDisplayed()
+        // Doses 5 and 6 are 40 and 30 days old: in the period, not in the 14 days.
+        composeRule.onAllNodesWithTag(recentRow(5)).assertCountEquals(0)
+        composeRule.onAllNodesWithTag(recentRow(6)).assertCountEquals(0)
     }
 
     // --- Fixtures -------------------------------------------------------------------------
@@ -294,6 +429,25 @@ class MedicineHistoryScreenTest {
         intake = Intake(IntakeOutcome.TAKEN, scheduledAt.plusSeconds(deviationMinutes * 60)),
     )
 
+    /** A dose a correction moved to taken: its recorded moment is the scheduled one. */
+    private fun correctedToTaken(id: Long, scheduledAt: Instant) = Dose(
+        id = DoseId(id),
+        medicationId = MedicationId(1),
+        medicationName = "Metoprolol",
+        amount = mg40,
+        scheduledAt = scheduledAt,
+        intake = Intake(IntakeOutcome.TAKEN, scheduledAt, correctedAt = clock.instant()),
+    )
+
+    /** A dose that has not been answered yet. */
+    private fun pending(id: Long, scheduledAt: Instant) = Dose(
+        id = DoseId(id),
+        medicationId = MedicationId(1),
+        medicationName = "Metoprolol",
+        amount = mg40,
+        scheduledAt = scheduledAt,
+    )
+
     private fun at(date: LocalDate): Instant =
         ZonedDateTime.of(date, LocalTime.of(8, 0), amsterdam).toInstant()
 
@@ -301,9 +455,29 @@ class MedicineHistoryScreenTest {
 
     private fun row(category: UsageCategory) = UsageBreakdownTestTags.ROW_PREFIX + category.name
 
+    private fun recentRow(id: Long) = RecentDosesTestTags.ROW_PREFIX + id
+
+    private val mediumDate: DateTimeFormatter =
+        DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale)
+    private val shortTime: DateTimeFormatter =
+        DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale)
+
+    private fun time(hour: Int, minute: Int): String = LocalTime.of(hour, minute).format(shortTime)
+
+    /** "12 Sept 2026 at 08:00", as the row formats a dose's scheduled moment. */
+    private fun scheduledText(date: LocalDate): String = "${date.format(mediumDate)} at ${time(8, 0)}"
+
+    private fun hasClickLabel(label: String) = SemanticsMatcher("click label is \"$label\"") {
+        it.config.getOrNull(SemanticsActions.OnClick)?.label == label
+    }
+
+    /** Every row tapped, in order. */
+    private val selectedDoses = mutableListOf<DoseId>()
+
     /**
      * The screen with its period held here, so tapping a segment recomputes the record the same way
-     * the view model does: one window per selection, summarised from the stored doses.
+     * the view model does: one window per selection, summarised from the stored doses. The recent
+     * doses are the same 14 days the view model reads, whatever the period.
      */
     private fun showScreen(doses: List<Dose>, earliestRecordedAt: Instant? = null) {
         composeRule.setContent {
@@ -314,6 +488,8 @@ class MedicineHistoryScreenTest {
     @Composable
     private fun Screen(doses: List<Dose>, earliestRecordedAt: Instant?) {
         var period by remember { mutableStateOf(UsagePeriod.WEEK) }
+        val windowStart = today.minusDays(13).atStartOfDay(amsterdam).toInstant()
+        val recent = doses.filter { it.scheduledAt >= windowStart && it.scheduledAt <= clock.instant() }
 
         PillsnerTheme {
             MedicineHistoryScreen(
@@ -323,10 +499,16 @@ class MedicineHistoryScreenTest {
                     history = summarise(period, doses, earliestRecordedAt),
                     timeDeviation = summariseTimeDeviation(period, doses),
                     isLoading = false,
+                    recentDoses = recentDoseRows(recent, amsterdam),
                 ),
                 onPeriodSelected = { period = it },
+                onDoseSelected = { selectedDoses += it },
                 onBack = {},
             )
         }
+    }
+
+    private companion object {
+        const val HOUR = 3_600L
     }
 }

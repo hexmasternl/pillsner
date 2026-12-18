@@ -70,11 +70,11 @@ The watch SHALL render its text and time formatting in the language published by
 
 #### Scenario: Dutch phone app
 - **WHEN** the phone app is set to Dutch and publishes data
-- **THEN** the watch headings, empty state, details labels and footer are shown in Dutch and amounts read as published
+- **THEN** the watch headings, empty state, details labels, footer and version line are shown in Dutch and amounts read as published
 
 #### Scenario: New language phone app
 - **WHEN** the phone app is set to Portuguese and publishes data
-- **THEN** the watch headings, empty state, details labels and footer are shown in Portuguese and amounts read as published
+- **THEN** the watch headings, empty state, details labels, footer and version line are shown in Portuguese and amounts read as published
 
 #### Scenario: Language changed on the phone
 - **WHEN** the user switches the phone app from Dutch to English and the phone republishes
@@ -106,6 +106,14 @@ Both watch screens SHALL be usable on round and square watch screens, support ro
 #### Scenario: First lines clear the bezel
 - **WHEN** the agenda or the details screen opens on a small round watch, scrolled to the top
 - **THEN** the first heading or line of text lies entirely inside the circle of the display
+
+#### Scenario: Last entry clears the bezel
+- **WHEN** the agenda holds more doses than fit on a small round watch and the user scrolls to the end, at the default or at the largest watch font size
+- **THEN** the whole outline of the last dose entry, including its rounded corners, lies inside the circle of the display
+
+#### Scenario: Mark and version clear the bezel
+- **WHEN** the agenda is scrolled to its end on a small round watch, with doses or in the empty state, with or without the phone connection footer, at the default or at the largest watch font size, in any of the supported languages
+- **THEN** the whole product mark and every line of the version text lie inside the circle of the display
 
 #### Scenario: Large font
 - **WHEN** the watch font size is at its largest
@@ -201,3 +209,61 @@ Tapping a dose on the agenda SHALL open a screen showing, from string-resource l
 #### Scenario: The dose is answered on the phone
 - **WHEN** the dose whose details are open is recorded as taken on the phone and the watch receives the update
 - **THEN** the watch returns to the agenda rather than showing a dose that is no longer pending
+
+### Requirement: App mark and version on the agenda
+The agenda screen SHALL end with one item showing the product mark and, under it, the installed version name of the watch app as "Version" followed by the version name, from a string resource, both horizontally centred. The item SHALL be the last thing on the screen in every state: after the doses or the empty state, and after the phone connection footer when that is shown. The version name MUST come from the build configuration rather than from text written in code. The item MUST NOT be tappable or offer any action, and a screen reader SHALL read the version text and skip the mark. The details screen MUST NOT show the item.
+
+#### Scenario: End of the agenda
+- **WHEN** the agenda holds doses and the installed watch build has version name `0.1.0`
+- **THEN** the last item on the screen, below the last dose, shows the product mark with "Version 0.1.0" under it, horizontally centred
+
+#### Scenario: Empty state
+- **WHEN** no dose is pending today or tomorrow
+- **THEN** the mark and the version are shown below "No medicines scheduled for today or tomorrow"
+
+#### Scenario: Below the connection footer
+- **WHEN** the phone is not connected
+- **THEN** the mark and the version are shown below the phone connection footer
+
+#### Scenario: Version bump is reflected without code changes
+- **WHEN** the version name is raised in the build configuration and the watch app is rebuilt
+- **THEN** the agenda shows the new version without any change to Kotlin source
+
+#### Scenario: Not an action
+- **WHEN** the user taps the mark or the version
+- **THEN** nothing happens
+
+#### Scenario: Screen reader
+- **WHEN** a screen reader reaches the end of the agenda
+- **THEN** it announces the version text once and does not announce the mark separately
+
+#### Scenario: Details screen
+- **WHEN** the details of a dose are shown
+- **THEN** neither the mark nor the version is shown
+
+### Requirement: Black watch background
+Every watch app screen, the window shown before the first frame, the startup screen and any tile the app offers SHALL use a pure black background (`#000000`), as the Wear OS app quality guidelines require (WO-V13, WO-V15). The startup screen SHALL show the launcher icon at 48 × 48 dp centred on black. Cards and buttons MAY use container colours on top of the black. All text SHALL meet WCAG AA contrast against the surface it sits on.
+
+#### Scenario: Agenda on black
+- **WHEN** the agenda opens with doses for today or tomorrow, scrolled to the top or to the end
+- **THEN** every pixel inside the display that isn't covered by a dose card, text, an icon, the app mark, the scroll indicator or the system time is `#000000`
+
+#### Scenario: Empty and unreachable states on black
+- **WHEN** the agenda shows the empty state, with or without the phone connection footer
+- **THEN** every pixel inside the display that isn't covered by text, an icon, the app mark, the scroll indicator or the system time is `#000000`
+
+#### Scenario: Dose details on black
+- **WHEN** the details screen for a dose opens
+- **THEN** every pixel inside the display that isn't covered by text, an icon, the scroll indicator or the system time is `#000000`
+
+#### Scenario: Startup on black
+- **WHEN** the watch app is launched from the app list while its process is not running, on a watch running a Wear OS version below API 31 or at API 31 or later
+- **THEN** from the moment the system's window-open transition has finished drawing the app's starting window until the agenda appears, the screen shows the launcher icon artwork (green ring, white disc and capsule) at 48 × 48 dp centred on `#000000`, and nothing else; the system's own transition frames (its scrim or the outgoing watch face) are not the app's and are not counted
+
+#### Scenario: Cards stand out on black
+- **WHEN** the agenda shows a due dose and an overdue dose
+- **THEN** each card's container colour differs from black, and the card's text meets at least 4.5 : 1 contrast against that container colour
+
+#### Scenario: Secondary text on black
+- **WHEN** a screen shows secondary text directly on the background, such as the connection footer or the app mark and version
+- **THEN** that text meets at least 4.5 : 1 contrast against `#000000`

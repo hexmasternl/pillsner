@@ -28,7 +28,7 @@
   - missed rule leaves a corrected dose alone
   - no log call at info level or above on the correction path carries the medicine name, the dose amount or a stock amount (same pattern as the existing stock-logging check)
 - [x] 3.5 Make `SummariseTimeDeviation` skip doses corrected to taken, and count only those doses in each bucket's dose count. Verify with a new `SummariseTimeDeviationTest`/`SummariseUsageHistoryTest` case: one late take plus one corrected take gives the late take's deviation over one dose, while the outcome counts include both; a bucket whose only dose was corrected to taken is empty.
-- [ ] 3.6 Wire `CorrectIntake` in `AppContainer` without any reminder, notification or wear side effect. Verify with a `CorrectIntakeTest` case that corrects yesterday's dose both ways with recording fakes for the alarm scheduler, the reminder notifier and the wear publisher, and asserts each records zero interactions.
+- [x] 3.6 Wire `CorrectIntake` in `AppContainer` without any reminder, notification or wear side effect. Verify with a `CorrectIntakeTest` case that corrects yesterday's dose both ways with recording fakes for the alarm scheduler, the reminder notifier and the wear publisher, and asserts each records zero interactions.
 
 ## 4. UI: Recent doses and the correction sheet (pillsner-ui-build, app-strings)
 

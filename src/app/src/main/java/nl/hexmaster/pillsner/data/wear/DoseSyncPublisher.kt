@@ -8,6 +8,7 @@ import java.time.Instant
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import nl.hexmaster.pillsner.domain.model.Dose
@@ -66,12 +67,17 @@ class DoseSyncPublisher(
      * Publishes on every change to the pending doses. Debounced, because one wake writes several
      * rows — a missed dose, a refreshed plan, a recorded intake — and the watch only needs the
      * result.
+     *
+     * Only a list that differs from the last one published goes out. The store re-emits on any
+     * write to the doses, and a write to a dose that is not pending, such as a correction to an
+     * answered dose (`intake-correction`), changes nothing the watch shows, so it must not cause a
+     * publication.
      */
     @OptIn(FlowPreview::class)
     fun start(scope: CoroutineScope) {
         if (target == null) return
         scope.launch {
-            doseRepository.observePending().debounce(debounceMillis).collect { doses ->
+            doseRepository.observePending().debounce(debounceMillis).distinctUntilChanged().collect { doses ->
                 publish(doses)
             }
         }

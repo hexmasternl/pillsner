@@ -4,13 +4,20 @@ import java.math.BigDecimal
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
 import nl.hexmaster.pillsner.data.InMemoryDoseRepository
 import nl.hexmaster.pillsner.data.InMemoryMedicationRepository
 import nl.hexmaster.pillsner.data.InMemoryTransactionRunner
 import nl.hexmaster.pillsner.data.stock.InMemoryStockBatchRepository
 import nl.hexmaster.pillsner.data.stock.InMemoryStockWarningQueue
+import nl.hexmaster.pillsner.data.wear.DoseSyncPublisher
+import nl.hexmaster.pillsner.data.wear.SyncTarget
 import nl.hexmaster.pillsner.domain.MutableTestClock
 import nl.hexmaster.pillsner.domain.model.Dose
 import nl.hexmaster.pillsner.domain.model.DoseId
@@ -43,6 +50,7 @@ import org.junit.Test
  * Spec: intake-correction. A mis-tapped answer, or a dose taken but never confirmed, can be put
  * right afterwards, and "I didn't take it" is a skip rather than a miss.
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 class CorrectIntakeTest {
 
     private val now = at(hour = 15)
@@ -448,6 +456,49 @@ class CorrectIntakeTest {
         assertEquals(IntakeOutcome.SKIPPED, doses.get(DoseId(1))?.intake?.outcome)
     }
 
+    // --- No reminder, notification or watch effect ----------------------------------------------
+
+    @Test
+    fun `correcting yesterday's dose both ways neither wakes the reminders nor publishes to the watch`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val stock = stockWith(tabletBatch(1, "20"))
+            val scheduled = at(date = yesterday, hour = 8)
+            val doses = InMemoryDoseRepository(
+                listOf(
+                    answeredDose(1, scheduled, IntakeOutcome.MISSED, scheduled, oneTablet),
+                    // A pending dose for today, so the watch has something it could be sent.
+                    pendingDose(2, at(hour = 20), oneTablet),
+                ),
+            )
+            // The wear publisher, as AppContainer starts it, publishing to a recording target.
+            val published = mutableListOf<String>()
+            DoseSyncPublisher(
+                doseRepository = doses,
+                target = SyncTarget { published += it },
+                amountText = { it.value.toPlainString() },
+                languageTag = { "en" },
+                clock = clock,
+            ).start(backgroundScope)
+            // The reminder coordinator schedules alarms and posts or cancels notifications only on
+            // a wake, and wakes on its own only when the medicines change. An answer's wake comes
+            // through AnswerDose's onAnswered, which CorrectIntake has no counterpart of.
+            val reminderWakes = mutableListOf<Any>()
+            backgroundScope.launch { medications.observeAll().drop(1).collect { reminderWakes.add(it) } }
+            advanceTimeBy(PAST_THE_DEBOUNCE_MILLIS)
+            published.clear()
+            val correct = correctWith(doses, stock)
+
+            correct(DoseId(1), CorrectionChoice.TOOK_IT, IntakeOutcome.MISSED, openedAt = now)
+            advanceTimeBy(PAST_THE_DEBOUNCE_MILLIS)
+            correct(DoseId(1), CorrectionChoice.DID_NOT_TAKE_IT, IntakeOutcome.TAKEN, openedAt = now)
+            advanceTimeBy(PAST_THE_DEBOUNCE_MILLIS)
+
+            assertEquals(IntakeOutcome.SKIPPED, doses.get(DoseId(1))?.intake?.outcome)
+            assertEquals("Nothing is published to the watch", emptyList<String>(), published)
+            assertEquals("Nothing wakes the reminders", emptyList<Any>(), reminderWakes)
+            assertNull("The pending dose is untouched", doses.get(DoseId(2))?.intake)
+        }
+
     // --- Fixtures -------------------------------------------------------------------------------
 
     private fun october(day: Int): LocalDate = LocalDate.of(2026, 10, day)
@@ -517,5 +568,8 @@ class CorrectIntakeTest {
 
     private companion object {
         const val MEDICINE = "Fictorin"
+
+        /** Longer than the wear publisher's debounce, so anything it would publish has been. */
+        const val PAST_THE_DEBOUNCE_MILLIS = 2_000L
     }
 }

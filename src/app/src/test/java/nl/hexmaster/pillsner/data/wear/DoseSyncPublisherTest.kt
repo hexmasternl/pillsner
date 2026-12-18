@@ -121,6 +121,41 @@ class DoseSyncPublisherTest {
     }
 
     @Test
+    fun `correcting an answered dose leaves the pending list as it was and publishes nothing`() =
+        runTest(UnconfinedTestDispatcher()) {
+            plan("Ibuprofen", -60)
+            plan("Metformin", 120)
+            val answered = repository.pending().first()
+            repository.recordIntake(answered.id, IntakeOutcome.TAKEN, now)
+            publisher().start(backgroundScope)
+            advanceTimeBy(1_000)
+            published.clear()
+
+            repository.correctIntake(answered.id, IntakeOutcome.TAKEN, IntakeOutcome.SKIPPED, now, now)
+            advanceTimeBy(1_000)
+
+            assertTrue("Intake-correction: a correction publishes nothing to the watch", published.isEmpty())
+        }
+
+    @Test
+    fun `a change to the pending doses after an unchanged write is still published`() =
+        runTest(UnconfinedTestDispatcher()) {
+            plan("Ibuprofen", -60)
+            val answered = repository.pending().first()
+            repository.recordIntake(answered.id, IntakeOutcome.TAKEN, now)
+            publisher().start(backgroundScope)
+            advanceTimeBy(1_000)
+            repository.correctIntake(answered.id, IntakeOutcome.TAKEN, IntakeOutcome.SKIPPED, now, now)
+            advanceTimeBy(1_000)
+            published.clear()
+
+            plan("Metformin", 120)
+            advanceTimeBy(1_000)
+
+            assertEquals(listOf("Metformin"), published.single().doses.map { it.medicationName })
+        }
+
+    @Test
     fun `with no watch to talk to nothing is published and nothing breaks`() = runTest {
         plan("Ibuprofen", 60)
 

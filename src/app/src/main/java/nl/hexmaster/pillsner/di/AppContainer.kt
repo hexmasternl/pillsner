@@ -76,6 +76,7 @@ import nl.hexmaster.pillsner.domain.backup.ImportBackup
 import nl.hexmaster.pillsner.domain.history.SummariseTimeDeviation
 import nl.hexmaster.pillsner.domain.history.SummariseUsageHistory
 import nl.hexmaster.pillsner.domain.intake.AnswerDose
+import nl.hexmaster.pillsner.domain.intake.CorrectIntake
 import nl.hexmaster.pillsner.domain.intake.DoseAnswer
 import nl.hexmaster.pillsner.domain.intake.RecordIntake
 import nl.hexmaster.pillsner.domain.intake.SnoozeDose
@@ -364,6 +365,21 @@ class AppContainer(
 
     /** Records an answer, from the notification or from the dose detail screen. */
     suspend fun answerDose(id: DoseId, answer: DoseAnswer) = answerDoseUseCase(id, answer)
+
+    /**
+     * Corrects a past dose's outcome from the Usage history screen (`intake-correction` design D5).
+     *
+     * Unlike [answerDoseUseCase] it is given no notifier, no coordinator and no wear publisher. A
+     * dose with an outcome has no notification, alarm or watch presence, so a correction has
+     * nothing to bring back in line. A stock change reaches the watch at its next publication.
+     */
+    private val correctIntakeUseCase = CorrectIntake(
+        doseRepository = this.doseRepository,
+        stockBatchRepository = this.stockBatchRepository,
+        consumeStockOnTaken = consumeStockOnTaken,
+        transactionRunner = transactionRunner,
+        clock = clock,
+    )
 
     /**
      * The one irreversible operation the app offers (app-settings-reset design D3).

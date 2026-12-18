@@ -45,3 +45,30 @@
 ## 6. Verification
 
 - [ ] 6.1 Run `verify-change`: unit tests, lint and assembly, plus instrumented tests through `emulator-tests` (the migration, DAO, history screen and safety set, since database and stock code changed). Record the result in this file's Verification section. Verify every listed check passes, and report any failure verbatim.
+
+## Verification
+
+- Unit tests: pass. On the last run (test runner, group 4 at de76b00, re-checked at d127ed9) app had 852 tests, wear 37 and shared 7, with 0 failures. Since then only `src/website/` has changed.
+- Lint: pass. `./gradlew lint` gives app 0 errors and 105 warnings, wear 0 errors and 1 warning. The 15 new warnings are `MissingQuantity` "many" on the 5 new es/fr/pt plurals, the same as every existing plural in those locales.
+- Assemble debug: pass (`./gradlew assembleDebug`, which includes the build permission guard).
+- Strings: 22 new keys in all six locales. The old `usage_history_timing_bar_{day,week}_empty` pair was removed from all six, and lint reports no MissingTranslation or ExtraTranslation.
+- UI review (`pillsner-ui-review` on `ui/medicines/history/` and `IntakeStatusChip.kt`): one finding was fixed. Times ignored the 12/24-hour setting (§3.3); after the fix the review reports no violations.
+- Instrumented tests: pass for this change. They were selective, by task group, on emulator-5554 (Pixel_10_Pro):
+  - Groups 1–2: 10 classes and 104 tests, including `PillsnerDatabaseMigrationTest` with `migrate6To7…`.
+  - Group 3: 24 classes and 224 tests.
+  - Group 4: 14 classes and 108 tests, plus a re-run of `MedicineHistoryScreenTest`, which passed 25 of 25.
+- Pre-existing failures, not regressions: 7 of them fail identically on `development` (dc3f436):
+  - `ReminderHistoryPurgeTest#aRefreshsOwnNewInsertsCannotBeUsedAsTheFloorForTheSameWakesPurge` (date-dependent).
+  - The first test in each of `PillsnerAppNavigationTest`, `DoseDetailNavigationTest`, `DeadDestinationTest`, `MedicineHistoryNavigationTest`, `MedicationDetailsFlowTest` and `MedicationFormFlowTest` ("No compose hierarchies found": the notification-permission dialog covers a fresh install).
+- Flaky, not related to this change: `MedicationFormInsetsTest#keyboardOpen_saveSitsRightAboveTheKeyboard` failed once and passed when re-run unchanged.
+- Room: pass. `VERSION = 7`, `MIGRATION_6_7` is in `Migrations.ALL`, and `schemas/.../7.json` is committed. The migration test passes, and destructive fallback is not used in main code.
+- Website: pass. `hugo --minify --panicOnWarning` builds clean, and the tracking.md and faq.md structure is the same in all six locales.
+- Not run:
+  - Device scenarios: no reminder, alarm, notification, receiver or manifest code changed.
+  - Wear contract: `src/shared` is unchanged. The only wear-side change is `DoseSyncPublisher` no longer re-publishing an unchanged list, and the payload is unchanged.
+  - The full instrumented suite: left to CI. CI covers `MedicineHistoryNavigationTest`, the route change and `di/AppContainer.kt`, because their local tests can't pass here.
+- Manual testing still needed:
+  - Open a medicine's Usage history and correct a skipped dose to taken: the row reads "Outcome corrected", the figures update and stock drops by one dose.
+  - Correct it back to "I didn't take it": stock returns.
+  - With a watch paired, a correction sends nothing to the watch.
+  - The website has no screenshot of the Recent doses section yet.

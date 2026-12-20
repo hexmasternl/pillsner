@@ -26,6 +26,7 @@ import nl.hexmaster.pillsner.applock.ui.BiometricAuthenticator
 import nl.hexmaster.pillsner.data.InMemoryMedicationRepository
 import nl.hexmaster.pillsner.di.AppContainer
 import nl.hexmaster.pillsner.ui.PillsnerApp
+import nl.hexmaster.pillsner.ui.notificationPermissionGranted
 import nl.hexmaster.pillsner.ui.medicines.MedicinesScreenTestTags
 import nl.hexmaster.pillsner.ui.medicines.schedule.ScheduleEditorTestTags
 import nl.hexmaster.pillsner.ui.navigation.NavigationTestTags
@@ -47,7 +48,10 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class MedicationFormFlowTest {
 
-    @get:Rule
+    @get:Rule(order = 0)
+    val notificationPermission = notificationPermissionGranted()
+
+    @get:Rule(order = 1)
     val composeRule = createAndroidComposeRule<FragmentActivity>()
 
     private val repository = InMemoryMedicationRepository()

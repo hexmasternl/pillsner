@@ -37,6 +37,7 @@ import nl.hexmaster.pillsner.domain.model.Prescriber
 import nl.hexmaster.pillsner.domain.model.Quantity
 import nl.hexmaster.pillsner.domain.model.Schedule
 import nl.hexmaster.pillsner.ui.PillsnerApp
+import nl.hexmaster.pillsner.ui.notificationPermissionGranted
 import nl.hexmaster.pillsner.ui.navigation.NavigationTestTags
 import nl.hexmaster.pillsner.ui.theme.PillsnerTheme
 import org.junit.Assert.assertEquals
@@ -52,7 +53,10 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class MedicationDetailsFlowTest {
 
-    @get:Rule
+    @get:Rule(order = 0)
+    val notificationPermission = notificationPermissionGranted()
+
+    @get:Rule(order = 1)
     val composeRule = createAndroidComposeRule<FragmentActivity>()
 
     private val today: LocalDate = LocalDate.of(2026, 9, 14)

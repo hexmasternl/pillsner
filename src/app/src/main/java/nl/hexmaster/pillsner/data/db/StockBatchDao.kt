@@ -27,6 +27,24 @@ interface StockBatchDao {
     @Query("UPDATE stock_batches SET remaining_value = :remaining WHERE id = :id")
     suspend fun updateRemaining(id: Long, remaining: BigDecimal)
 
+    @Query("SELECT * FROM stock_batches WHERE id = :id")
+    suspend fun get(id: Long): StockBatchEntity?
+
+    /**
+     * Gives [amount] back to the batch [id], in the batch's own unit (`intake-correction`'s
+     * "Correcting away from taken returns stock"). The sum is taken in Kotlin rather than in SQL,
+     * because the amounts are stored as decimal text and SQLite arithmetic would turn them into
+     * floating point.
+     *
+     * @return false when the batch is gone, in which case nothing is written.
+     */
+    @Transaction
+    suspend fun addToRemaining(id: Long, amount: BigDecimal): Boolean {
+        val batch = get(id) ?: return false
+        updateRemaining(id, batch.remainingValue + amount)
+        return true
+    }
+
     /** [medicine-stock-tracking]'s "Removing a stock batch" requirement. */
     @Query("DELETE FROM stock_batches WHERE id = :id")
     suspend fun delete(id: Long)

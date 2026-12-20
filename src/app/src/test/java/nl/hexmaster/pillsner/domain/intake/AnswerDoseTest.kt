@@ -21,6 +21,7 @@ import nl.hexmaster.pillsner.domain.model.IntakeOutcome
 import nl.hexmaster.pillsner.domain.model.StockBatch
 import nl.hexmaster.pillsner.domain.model.StockBatchId
 import nl.hexmaster.pillsner.domain.model.TestFixtures
+import nl.hexmaster.pillsner.domain.repository.BatchDraw
 import nl.hexmaster.pillsner.domain.scheduling.MarkMissedDoses
 import nl.hexmaster.pillsner.domain.scheduling.SchedulingTestSupport.amsterdam
 import nl.hexmaster.pillsner.domain.scheduling.SchedulingTestSupport.at
@@ -141,6 +142,31 @@ class AnswerDoseTest {
     }
 
     @Test
+    fun `a reminder take records what it drew from stock against its dose`() = runBlocking {
+        val doses = InMemoryDoseRepository(listOf(dose(1, at(hour = 8))))
+        val stock = StockFixture(doses)
+
+        stock.answer(DoseId(1), DoseAnswer.TAKEN)
+
+        assertEquals(
+            listOf(BatchDraw(StockBatchId(1), BigDecimal("40"), DoseUnit.MILLIGRAM)),
+            stock.drawsOf(DoseId(1)),
+        )
+    }
+
+    @Test
+    fun `a skip or a snooze records no draw`() = runBlocking {
+        val doses = InMemoryDoseRepository(listOf(dose(1, at(hour = 8)), dose(2, at(hour = 9))))
+        val stock = StockFixture(doses)
+
+        stock.answer(DoseId(1), DoseAnswer.SKIP)
+        stock.answer(DoseId(2), DoseAnswer.SNOOZE)
+
+        assertTrue(stock.drawsOf(DoseId(1)).isEmpty())
+        assertTrue(stock.drawsOf(DoseId(2)).isEmpty())
+    }
+
+    @Test
     fun `a dose that is not there changes nothing and does not throw`() = runBlocking {
         val doses = InMemoryDoseRepository()
 
@@ -207,5 +233,7 @@ class AnswerDoseTest {
         suspend fun answer(id: DoseId, answer: DoseAnswer) = answerDose(id, answer)
 
         fun remaining(): BigDecimal = runBlocking { batches.batches(medication.id).single().remaining }
+
+        fun drawsOf(id: DoseId) = batches.drawsOf(id)
     }
 }

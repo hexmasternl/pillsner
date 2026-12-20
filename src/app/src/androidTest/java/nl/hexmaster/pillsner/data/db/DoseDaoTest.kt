@@ -450,6 +450,36 @@ class DoseDaoTest {
     }
 
     @Test
+    fun deletingHistoryBeforeACutoff_dropsThePurgedDosesDraws_andLeavesTheBatchAsItIs() = runBlocking {
+        val id = medications.add(medication())
+        val old = morning.minusSeconds(400L * 86_400)
+        doses.insertPlanned(listOf(planned(id, old), planned(id, morning)), plannedAt = plannedBeforeDue)
+        val (oldDose, recentDose) = doses.pending()
+        database.stockBatchDao().insert(
+            StockBatchEntity(
+                medicationId = id.value,
+                remainingValue = BigDecimal("920"),
+                remainingUnit = DoseUnit.MILLIGRAM.name,
+                strengthPerUnit = BigDecimal.ONE,
+                expiryDate = LocalDate.of(2027, 6, 30),
+                addedAt = old,
+            ),
+        )
+        val batchId = database.stockBatchDao().batches(id.value).single().id
+        database.stockDrawDao().insert(
+            listOf(oldDose.id, recentDose.id).map {
+                StockDrawEntity(it.value, batchId, BigDecimal("40"), DoseUnit.MILLIGRAM.name)
+            },
+        )
+
+        doses.deleteHistoryBefore(cutoff = morning.minusSeconds(86_400))
+
+        assertTrue("No draw outlives its dose", database.stockDrawDao().drawsFor(oldDose.id.value).isEmpty())
+        assertEquals(1, database.stockDrawDao().drawsFor(recentDose.id.value).size)
+        assertEquals("A purge is not a correction", BigDecimal("920"), database.stockBatchDao().get(batchId)?.remainingValue)
+    }
+
+    @Test
     fun deletingHistoryBeforeACutoff_isANoOpWhenNothingQualifies() = runBlocking {
         val id = medications.add(medication())
         doses.insertPlanned(listOf(planned(id, morning)), plannedAt = plannedBeforeDue)
@@ -545,6 +575,89 @@ class DoseDaoTest {
             "Expected the doses(outcome, scheduled_at) index in the query plan, got:\n$plan",
             plan.contains("index_doses_outcome_scheduled_at"),
         )
+    }
+
+    @Test
+    fun correctingAnAnsweredDose_whileItIsStillWhatWasSeen_changesItAndMarksIt() = runBlocking {
+        val id = medications.add(medication())
+        doses.insertPlanned(listOf(planned(id, morning)), plannedAt = plannedBeforeDue)
+        val doseId = doses.pending().single().id
+        doses.recordIntake(doseId, IntakeOutcome.MISSED, morning.plusSeconds(3_600))
+        val correctedAt = evening.plusSeconds(60)
+
+        val changed = database.doseDao().correctIntake(
+            id = doseId.value,
+            expected = IntakeOutcome.MISSED.name,
+            outcome = IntakeOutcome.TAKEN.name,
+            recordedAt = morning,
+            correctedAt = correctedAt,
+        )
+
+        assertEquals(1, changed)
+        val row = checkNotNull(database.doseDao().get(doseId.value))
+        assertEquals(IntakeOutcome.TAKEN.name, row.outcome)
+        assertEquals(morning, row.recordedAt)
+        assertEquals(correctedAt, row.correctedAt)
+    }
+
+    @Test
+    fun correctingAgainstAStaleOutcome_updatesNoRow() = runBlocking {
+        val id = medications.add(medication())
+        doses.insertPlanned(listOf(planned(id, morning)), plannedAt = plannedBeforeDue)
+        val doseId = doses.pending().single().id
+        val skippedAt = morning.plusSeconds(600)
+        // The sheet was opened while the dose read missed; it has been answered skipped since.
+        doses.recordIntake(doseId, IntakeOutcome.SKIPPED, skippedAt)
+
+        val changed = database.doseDao().correctIntake(
+            id = doseId.value,
+            expected = IntakeOutcome.MISSED.name,
+            outcome = IntakeOutcome.TAKEN.name,
+            recordedAt = morning,
+            correctedAt = evening,
+        )
+
+        assertEquals(0, changed)
+        val row = checkNotNull(database.doseDao().get(doseId.value))
+        assertEquals(IntakeOutcome.SKIPPED.name, row.outcome)
+        assertEquals(skippedAt, row.recordedAt)
+        assertNull(row.correctedAt)
+    }
+
+    @Test
+    fun aCorrectionThroughTheRepository_readsBackWithItsCorrectedMoment() = runBlocking {
+        val id = medications.add(medication())
+        doses.insertPlanned(listOf(planned(id, morning)), plannedAt = plannedBeforeDue)
+        val doseId = doses.pending().single().id
+        doses.recordIntake(doseId, IntakeOutcome.TAKEN, morning.plusSeconds(720))
+
+        val applied = doses.correctIntake(doseId, IntakeOutcome.TAKEN, IntakeOutcome.SKIPPED, evening, evening)
+        val stale = doses.correctIntake(doseId, IntakeOutcome.TAKEN, IntakeOutcome.SKIPPED, evening, evening)
+
+        assertTrue(applied)
+        assertFalse(stale)
+        val intake = checkNotNull(doses.get(doseId)?.intake)
+        assertEquals(IntakeOutcome.SKIPPED, intake.outcome)
+        assertEquals(evening, intake.recordedAt)
+        assertEquals(evening, intake.correctedAt)
+    }
+
+    @Test
+    fun correctingAPendingDose_updatesNoRow() = runBlocking {
+        val id = medications.add(medication())
+        doses.insertPlanned(listOf(planned(id, morning)), plannedAt = plannedBeforeDue)
+        val doseId = doses.pending().single().id
+
+        val changed = database.doseDao().correctIntake(
+            id = doseId.value,
+            expected = IntakeOutcome.MISSED.name,
+            outcome = IntakeOutcome.SKIPPED.name,
+            recordedAt = evening,
+            correctedAt = evening,
+        )
+
+        assertEquals("A null outcome never equals the expected one", 0, changed)
+        assertTrue(checkNotNull(doses.get(doseId)).isPending)
     }
 
     private fun medication() = NewMedication(

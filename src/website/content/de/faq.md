@@ -38,6 +38,10 @@ params:
     - question: "Was ist der Unterschied zwischen einer übersprungenen und einer verpassten Dosis?"
       answer:
         - "Eine übersprungene Dosis ist eine, die du bewusst mit Werde ich nicht beantwortet hast. Eine verpasste Dosis ist eine, die du nie beantwortet hast und die verpasst wird, wenn die nächste Dosis fällig ist oder 24 Stunden später, je nachdem, was zuerst eintritt."
+    - question: "Ich habe für eine Dosis die falsche Antwort gegeben. Kann ich sie ändern?"
+      answer:
+        - "Ja, für Dosen der letzten 14 Tage. Öffne das Medikament, wähle Nutzungsverlauf aus seinem Menü und tippe unter Letzte Dosen auf die Dosis. Wähle Eingenommen oder Nicht eingenommen und tippe auf Speichern."
+        - "Eingenommen erfasst die Dosis als zur geplanten Zeit genommen; Nicht eingenommen erfasst sie als übersprungen. Wenn du den Vorrat verfolgst, bucht Pillsner die Tabletten passend zurück oder zieht sie ab. Die Dosis wird als korrigiert markiert, damit der Verlauf ehrlich bleibt."
     - question: "Verfolgt Pillsner den Bestand oder erinnert es mich daran, ein Folgerezept zu bestellen?"
       answer:
         - "Den Vorrat verfolgt es, wenn du das möchtest. Füge einem Medikament Vorrat hinzu, und Pillsner zieht jede Dosis ab, die du nimmst, beginnend mit der Charge, die zuerst abläuft. Reicht der Rest nicht für die kommende Woche, warnt es dich, damit du rechtzeitig ein Folgerezept besorgen kannst."

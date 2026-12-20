@@ -87,7 +87,9 @@ jobs:
     # (ci-instrumented-tests D3).
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    # A full run takes 11-15 minutes, cold cache included. A stuck emulator or test otherwise sits
+    # out the whole limit, as one did for 50 minutes on PR #124, so keep it to about twice a run.
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: src
@@ -154,7 +156,9 @@ jobs:
 
       - name: Upload instrumented test reports on failure
         # Without these the job only says a task failed, not which test or why (ci-instrumented-tests D6).
-        if: failure()
+        # Also when the job times out: that is a cancellation, not a failure, and then the reports
+        # and per-test logcats are the only way to tell which test was stuck.
+        if: failure() || cancelled()
         uses: actions/upload-artifact@v4
         with:
           name: instrumented-test-reports

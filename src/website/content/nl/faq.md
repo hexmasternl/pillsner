@@ -38,6 +38,10 @@ params:
     - question: "Wat is het verschil tussen een overgeslagen en een gemiste dosis?"
       answer:
         - "Een overgeslagen dosis is er een die je bewust met Niet doen hebt beantwoord. Een gemiste dosis is er een die je nooit beantwoordde, die gemist wordt zodra de volgende dosis aan de beurt is of 24 uur later, wat het eerst komt."
+    - question: "Ik heb het verkeerde antwoord gegeven voor een dosis. Kan ik dat wijzigen?"
+      answer:
+        - "Ja, voor doses van de laatste 14 dagen. Open het medicijn, kies Gebruiksgeschiedenis in het menu en tik op de dosis onder Recente doses. Kies Ingenomen of Niet ingenomen en tik op Opslaan."
+        - "Ingenomen legt de dosis vast als ingenomen op het geplande tijdstip; Niet ingenomen legt hem vast als overgeslagen. Houd je voorraad bij, dan boekt Pillsner de tabletten terug of af zodat het klopt. De dosis wordt gemarkeerd als aangepast, zodat de geschiedenis eerlijk blijft."
     - question: "Houdt Pillsner voorraad bij of herinnert het me aan het bestellen van een herhaalrecept?"
       answer:
         - "Pillsner houdt je voorraad bij, als je dat wilt. Voeg voorraad toe aan een medicijn en Pillsner trekt elke dosis die je inneemt ervan af, te beginnen bij de partij die het eerst vervalt. Is wat er over is niet genoeg voor de komende week, dan waarschuwt het je, zodat je op tijd een herhaalrecept kunt regelen."

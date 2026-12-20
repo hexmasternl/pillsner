@@ -71,6 +71,14 @@ class RoomDoseRepository(
         dao.setIntake(id.value, outcome.name, at)
     }
 
+    override suspend fun correctIntake(
+        id: DoseId,
+        expected: IntakeOutcome,
+        outcome: IntakeOutcome,
+        recordedAt: Instant,
+        correctedAt: Instant,
+    ): Boolean = dao.correctIntake(id.value, expected.name, outcome.name, recordedAt, correctedAt) == 1
+
     override suspend fun setSnooze(id: DoseId, until: Instant?) {
         dao.setSnooze(id.value, until)
     }
@@ -123,7 +131,13 @@ internal fun DoseEntity.toDomain(): Dose = Dose(
     medicationName = medicationName,
     amount = Quantity(amountValue, DoseUnit.valueOf(amountUnit)),
     scheduledAt = scheduledAt,
-    intake = outcome?.let { Intake(IntakeOutcome.valueOf(it), checkNotNull(recordedAt) { "Dose $id has an outcome but no moment" }) },
+    intake = outcome?.let {
+        Intake(
+            outcome = IntakeOutcome.valueOf(it),
+            recordedAt = checkNotNull(recordedAt) { "Dose $id has an outcome but no moment" },
+            correctedAt = correctedAt,
+        )
+    },
     snoozedUntil = snoozedUntil,
     plannedAt = plannedAt,
     firstRemindedAt = firstRemindedAt,

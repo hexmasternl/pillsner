@@ -3,7 +3,7 @@ package nl.hexmaster.pillsner.ui.home
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -42,17 +42,21 @@ fun IntakeStatus.label(): String = stringResource(
 /**
  * Non-interactive status chip (docs/design-system.md section 8.3): pill shape, icon plus label so the
  * state never relies on colour alone, colours from section 2.3, `stateDescription` for TalkBack.
+ *
+ * [label] defaults to the status's own. The usage history passes "Not answered yet" for a past dose
+ * that wears the Due colours. The 28 dp height is a minimum, so the label is never clipped at the
+ * largest font scale (section 10).
  */
 @Composable
 fun IntakeStatusChip(
     status: IntakeStatus,
     modifier: Modifier = Modifier,
+    label: String = status.label(),
 ) {
     val colors = intakeStatusColors(status)
-    val label = status.label()
     Surface(
         modifier = modifier
-            .height(Sizes.statusChipHeight)
+            .heightIn(min = Sizes.statusChipHeight)
             .semantics { stateDescription = label },
         shape = CircleShape,
         color = colors.container,

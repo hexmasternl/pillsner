@@ -13,7 +13,13 @@ import androidx.room.TypeConverters
  * migration and a test against the exported schema, as `CLAUDE.md` requires.
  */
 @Database(
-    entities = [MedicationEntity::class, ScheduleEntity::class, DoseEntity::class, StockBatchEntity::class],
+    entities = [
+        MedicationEntity::class,
+        ScheduleEntity::class,
+        DoseEntity::class,
+        StockBatchEntity::class,
+        StockDrawEntity::class,
+    ],
     version = PillsnerDatabase.VERSION,
     exportSchema = true,
 )
@@ -26,10 +32,12 @@ abstract class PillsnerDatabase : RoomDatabase() {
 
     abstract fun stockBatchDao(): StockBatchDao
 
+    abstract fun stockDrawDao(): StockDrawDao
+
     abstract fun backupDao(): BackupDao
 
     companion object {
-        const val VERSION = 6
+        const val VERSION = 7
         const val NAME = "pillsner.db"
 
         /**

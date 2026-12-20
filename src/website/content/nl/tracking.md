@@ -33,6 +33,13 @@ params:
         - "Een grafiek van je tijdigheid laat zien hoe ver je gemiddeld van het geplande tijdstip zat: lager is beter"
         - "Een doorlopend jaar aan doses bewaard op je toestel; oudere worden automatisch verwijderd"
         - "Handig om mee te nemen naar een afspraak, zonder iets ergens naartoe te sturen"
+    - heading: "Een verkeerd antwoord rechtzetten"
+      body: "Op het verkeerde antwoord getikt, of een dosis ingenomen zonder op tijd te antwoorden? Gebruiksgeschiedenis toont je doses van de laatste 14 dagen, nieuwste eerst, met wat er is vastgelegd en wanneer je elke dosis innam. Tik op een dosis om de uitkomst te wijzigen in Ingenomen of Niet ingenomen."
+      points:
+        - "Elke dosis toont wanneer je hem innam en hoeveel te vroeg of te laat dat was, of op tijd"
+        - "Doses van de laatste 14 dagen kun je wijzigen; een dosis die je nog niet hebt beantwoord, beantwoord je vanuit de melding"
+        - "Een gewijzigde dosis wordt gemarkeerd als aangepast, en de voorraad wordt teruggeboekt of afgeboekt zodat hij klopt"
+        - "Een dosis die achteraf op Ingenomen is gezet, telt als ingenomen, maar niet in de grafiek van je tijdigheid, omdat nooit is vastgelegd wanneer je hem innam"
     - heading: "Het blijft van jou"
       body: "Je innamegeschiedenis verlaat nooit je telefoon. Er is geen account en geen cloudkopie, en niemand anders kan het zien."
       link:

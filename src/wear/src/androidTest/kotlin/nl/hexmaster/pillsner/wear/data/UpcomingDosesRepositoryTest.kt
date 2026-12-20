@@ -4,9 +4,11 @@ import android.content.Context
 import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.google.android.gms.wearable.DataClient
 import com.google.android.gms.wearable.PutDataMapRequest
 import com.google.android.gms.wearable.PutDataRequest
 import com.google.android.gms.wearable.Wearable
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -16,6 +18,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import nl.hexmaster.pillsner.shared.wear.SyncedDose
 import nl.hexmaster.pillsner.shared.wear.SyncedDoses
 import nl.hexmaster.pillsner.shared.wear.WearSyncContract
@@ -88,6 +91,10 @@ class UpcomingDosesRepositoryTest {
 
     @Test
     fun aNewListArrivesWhileTheScreenIsOpen() = runBlocking {
+        assumeTrue(
+            "This device's Data Layer doesn't deliver its own changes to listeners (issue #105)",
+            localChangesAreDelivered(),
+        )
         publish("Ibuprofen")
 
         val payload = withTimeout(UPDATE_TIMEOUT_MILLIS) {
@@ -118,11 +125,50 @@ class UpcomingDosesRepositoryTest {
         }
     }
 
+    /**
+     * Whether a change this device writes reaches a listener on this device at all, asked with an
+     * unfiltered listener on a path of its own, so the repository's URI filter plays no part.
+     *
+     * The update test above can only prove something where the answer is yes. On the Wear OS API 37
+     * image CI runs (`watchApi37`), Play services never delivers a node's own changes, not even to an
+     * unfiltered listener, while the same code receives them within milliseconds on the API 36 image.
+     * There the update test would wait out its timeout on every run and say nothing about the app.
+     */
+    private suspend fun localChangesAreDelivered(): Boolean {
+        val delivered = CompletableDeferred<Unit>()
+        val listener = DataClient.OnDataChangedListener { events ->
+            if (events.any { it.dataItem.uri.path == PROBE_PATH }) delivered.complete(Unit)
+            events.release()
+        }
+        dataClient.addListener(listener).await()
+        return try {
+            val request = PutDataMapRequest.create(PROBE_PATH)
+                .apply { dataMap.putLong(PROBE_KEY, System.nanoTime()) }
+                .asPutDataRequest()
+                .setUrgent()
+            dataClient.putDataItem(request).await()
+            withTimeoutOrNull(PROBE_TIMEOUT_MILLIS) { delivered.await() } != null
+        } finally {
+            dataClient.removeListener(listener).await()
+            runCatching { dataClient.deleteDataItems(probeUri).await() }
+        }
+    }
+
+    private val probeUri: Uri = Uri.Builder()
+        .scheme(PutDataRequest.WEAR_URI_SCHEME)
+        .path(PROBE_PATH)
+        .build()
+
     private fun SyncedDoses?.isOnly(name: String) = this?.doses?.singleOrNull()?.medicationName == name
 
     private companion object {
         const val TIMEOUT_MILLIS = 20_000L
         const val UPDATE_TIMEOUT_MILLIS = 60_000L
         const val REPUBLISH_MILLIS = 3_000L
+        const val PROBE_PATH = "/pillsner-test/delivery-probe"
+        const val PROBE_KEY = "written"
+
+        /** Where delivery works it takes milliseconds; this leaves room for a slow emulator. */
+        const val PROBE_TIMEOUT_MILLIS = 15_000L
     }
 }

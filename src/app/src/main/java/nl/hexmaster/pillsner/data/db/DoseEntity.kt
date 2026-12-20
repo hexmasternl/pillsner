@@ -58,4 +58,9 @@ data class DoseEntity(
     @ColumnInfo(name = "last_reminded_at") val lastRemindedAt: Instant? = null,
     /** How many times the reminder has been asked again since it was last posted afresh. */
     @ColumnInfo(name = "reminder_count", defaultValue = "0") val reminderCount: Int = 0,
+    /**
+     * When the outcome was changed by a correction (`intake-correction`), or null for an outcome
+     * nobody corrected. Kept on later corrections. Device-only: a backup does not carry it.
+     */
+    @ColumnInfo(name = "corrected_at") val correctedAt: Instant? = null,
 )

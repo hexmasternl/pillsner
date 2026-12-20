@@ -44,7 +44,7 @@ class UpcomingDosesRepository(
         // two is then either in the read or delivered to the listener. Without the wait, Play
         // services can still be registering (it is slow right after boot) and the update is lost.
         try {
-            dataClient.addListener(listener, contractUri(), DataClient.FILTER_LITERAL).await()
+            dataClient.addListener(listener, anyNodeContractUri(), DataClient.FILTER_LITERAL).await()
         } catch (error: Exception) {
             Log.d(TAG, "No dose list updates: ${error::class.simpleName}")
         }
@@ -71,6 +71,17 @@ class UpcomingDosesRepository(
         .path(WearSyncContract.PATH)
         .build()
 
+    /**
+     * Changed items arrive as wear://<node id>/path, and a literal listener filter matches the host
+     * too: without one it never fires. The wildcard host, as in the manifest's intent filter,
+     * matches the item whichever node wrote it.
+     */
+    private fun anyNodeContractUri(): Uri = Uri.Builder()
+        .scheme(PutDataRequest.WEAR_URI_SCHEME)
+        .authority(ANY_NODE)
+        .path(WearSyncContract.PATH)
+        .build()
+
     private fun DataItem.toSyncedDoses(): SyncedDoses? {
         val raw = DataMapItem.fromDataItem(this).dataMap.getString(WearSyncContract.KEY_JSON)
         return raw?.let(SyncedDoses::decode)
@@ -78,5 +89,6 @@ class UpcomingDosesRepository(
 
     private companion object {
         const val TAG = "WearSync"
+        const val ANY_NODE = "*"
     }
 }

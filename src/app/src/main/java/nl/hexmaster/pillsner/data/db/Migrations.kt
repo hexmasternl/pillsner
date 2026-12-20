@@ -121,7 +121,40 @@ object Migrations {
         }
     }
 
+    /**
+     * Adds what correcting an intake needs (`intake-correction`, design D3, D4): a nullable
+     * `corrected_at` on `doses`, in the same epoch-millisecond encoding as `recorded_at`, and a
+     * `stock_draws` ledger of what each taken dose drew from each batch, cascading with both.
+     *
+     * Both are additive. No existing outcome was ever corrected, so every row starts with null; and
+     * no take recorded its draws before this version, so the ledger starts empty and correcting
+     * such a dose away from taken returns no stock, as the spec states.
+     */
+    val MIGRATION_6_7 = object : Migration(6, 7) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE `doses` ADD COLUMN `corrected_at` INTEGER")
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `stock_draws` (
+                    `dose_id` INTEGER NOT NULL,
+                    `batch_id` INTEGER NOT NULL,
+                    `amount_value` TEXT NOT NULL,
+                    `amount_unit` TEXT NOT NULL,
+                    PRIMARY KEY(`dose_id`, `batch_id`),
+                    FOREIGN KEY(`dose_id`) REFERENCES `doses`(`id`)
+                        ON UPDATE NO ACTION ON DELETE CASCADE,
+                    FOREIGN KEY(`batch_id`) REFERENCES `stock_batches`(`id`)
+                        ON UPDATE NO ACTION ON DELETE CASCADE
+                )
+                """.trimIndent(),
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_stock_draws_batch_id` ON `stock_draws` (`batch_id`)",
+            )
+        }
+    }
+
     /** Every migration the database knows about, in order. */
     val ALL: Array<Migration> =
-        arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+        arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
 }

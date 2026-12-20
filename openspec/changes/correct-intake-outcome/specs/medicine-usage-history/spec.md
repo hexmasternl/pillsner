@@ -18,7 +18,7 @@ The Usage history screen SHALL be a secondary destination titled "Usage history"
 - **THEN** the Medicine details screen for the same medicine is shown
 
 ### Requirement: Timing accuracy chart
-When at least one dose in the period was taken, the Usage history screen SHALL show a "timing accuracy" bar chart, separate from the outcome chart, with one bar per bucket in time order. Each bucket's value SHALL be the average number of minutes between a taken dose's scheduled moment and the moment it was recorded taken; a dose taken early SHALL contribute the same positive number of minutes as a dose taken the same amount late. Only taken doses SHALL contribute; skipped and missed doses have no recorded intake time and MUST NOT be counted. A dose corrected to taken (`intake-correction`) has no real taken time and MUST NOT be counted either. The "1 week" and "1 month" periods SHALL bucket this chart per day; the "3 months" period SHALL bucket it per week, aligned to the first day of the week of the device locale. Each bar's height SHALL be its bucket's average relative to the largest average in the period. Bars SHALL use a single neutral colour distinct from the outcome chart's taken/skipped/missed/unanswered colours, since a timing deviation is not itself good or bad. The screen SHALL also show one overall average-deviation figure for the whole period, with a caption stating that a lower number is better. When no dose that counts for this chart was taken anywhere in the period, the timing accuracy chart and its overall figure SHALL be omitted entirely; the rest of the screen (figures, breakdown, outcome chart or empty state) MUST be unaffected.
+When at least one dose in the period was taken, the Usage history screen SHALL show a "timing accuracy" bar chart, separate from the outcome chart, with one bar per bucket in time order. Each bucket's value SHALL be the average number of minutes between a taken dose's scheduled moment and the moment it was recorded taken; a dose taken early SHALL contribute the same positive number of minutes as a dose taken the same amount late. Only taken doses SHALL contribute; skipped and missed doses have no recorded intake time and MUST NOT be counted. A dose marked as corrected to taken (`intake-correction`) has no real taken time and MUST NOT be counted either; a dose restored from a backup carries no corrected mark and counts as an ordinary taken dose. The "1 week" and "1 month" periods SHALL bucket this chart per day; the "3 months" period SHALL bucket it per week, aligned to the first day of the week of the device locale. Each bar's height SHALL be its bucket's average relative to the largest average in the period. Bars SHALL use a single neutral colour distinct from the outcome chart's taken/skipped/missed/unanswered colours, since a timing deviation is not itself good or bad. The screen SHALL also show one overall average-deviation figure for the whole period, with a caption stating that a lower number is better. When no dose that counts for this chart was taken anywhere in the period, the timing accuracy chart and its overall figure SHALL be omitted entirely; the rest of the screen (figures, breakdown, outcome chart or empty state) MUST be unaffected.
 
 #### Scenario: A week is seven daily bars
 - **WHEN** the period is "1 week" and doses were taken on each day
@@ -56,6 +56,26 @@ When at least one dose in the period was taken, the Usage history screen SHALL s
 - **WHEN** no dose was taken anywhere in the period, whether because none were scheduled or all were skipped or missed
 - **THEN** the timing accuracy chart and its overall figure are not shown, and the rest of the screen renders as it would without this feature
 
+### Requirement: Timing accuracy chart accessibility
+Every bar in the timing accuracy chart SHALL be a single accessibility node whose description names the bucket (its date or week) and states the average number of minutes off schedule and how many doses that average is over, counting only the doses that count for this chart (taken doses with a real taken time, so not doses corrected to taken). A bucket with no such dose SHALL be announced as holding no dose with a recorded taken time, worded so it is neither confused with a missed dose nor denies a dose that was corrected to taken. The overall average-deviation figure and its "lower is better" caption SHALL be readable as ordinary text.
+
+#### Scenario: A daily bar is announced
+- **WHEN** a screen reader focuses the bar for a day whose two taken doses averaged 6 minutes off schedule
+- **THEN** it announces the date, that the average was 6 minutes off schedule, and that this is over two doses
+
+#### Scenario: A weekly bar is announced
+- **WHEN** a screen reader focuses a weekly bar beginning 8 September whose taken doses averaged 4 minutes off schedule over nine doses
+- **THEN** it announces the week's starting date, the 4-minute average and the count of nine doses
+
+#### Scenario: An empty bar is announced without implying a miss
+- **WHEN** a screen reader focuses a bucket with no dose that counts for the chart
+- **THEN** it announces that no dose has a recorded taken time for that bucket, without stating or implying that a dose was missed
+
+#### Scenario: A corrected dose is not counted and not denied
+- **WHEN** a screen reader focuses the bar for a day with one dose taken 10 minutes late and one dose corrected from missed to taken
+- **THEN** it announces a 10-minute average over one dose
+- **AND** a day whose only dose was corrected to taken is announced as having no recorded taken time, not as having no dose taken
+
 ### Requirement: Chart value axis
 Both bar charts on the Usage history screen - the outcome chart and the timing accuracy chart - SHALL show a value axis to the left of their bars: the busiest bucket's value at the top and zero at the bottom. Each axis label SHALL state its unit ("doses" for the outcome chart, "minutes" for the timing accuracy chart) so it is unambiguous read on its own, including by a screen reader that lands on it directly. The axis MUST NOT introduce any new interaction.
 
@@ -78,7 +98,7 @@ Both bar charts on the Usage history screen - the outcome chart and the timing a
 ## ADDED Requirements
 
 ### Requirement: Recent doses list
-Below the charts, or below the empty state, the Usage history screen SHALL show a "Recent doses" section listing every dose of the medicine scheduled in the last 14 days up to the present moment, newest first, whatever period is selected. A caption SHALL state that it covers the last 14 days. Each row SHALL show the scheduled date and time, the dose's amount, and its outcome as a chip carrying an icon and a label: Taken, Skipped, Missed or Not answered yet. When nothing was scheduled in those 14 days, the section SHALL say so.
+Below the charts, or below the empty state, the Usage history screen SHALL show a "Recent doses" section listing every dose of the medicine scheduled in the last 14 days, newest first, whatever period is selected. The last 14 days SHALL be exactly the correction window of `intake-correction`: from the start of the local day 13 days before today, in the device time zone, up to the present moment. A caption SHALL state that it covers the last 14 days. Each row SHALL show the scheduled date and time, the dose's amount, and its outcome as a chip carrying an icon and a label: Taken, Skipped, Missed or Not answered yet. When nothing was scheduled in those 14 days, the section SHALL say so.
 
 #### Scenario: Newest first
 - **WHEN** the medicine had doses at 08:00 on each of the last three days
@@ -92,16 +112,32 @@ Below the charts, or below the empty state, the Usage history screen SHALL show 
 - **WHEN** it is 12:00 and a dose is scheduled at 20:00 today
 - **THEN** the 20:00 dose is not in the list
 
+#### Scenario: Edges of the 14 days
+- **WHEN** it is 12:00 on 20 October and doses were scheduled at 20:00 on 6 October and at 00:30 on 7 October
+- **THEN** the 00:30 dose on 7 October is the last row, and the 20:00 dose on 6 October is not listed
+
 #### Scenario: Nothing in 14 days
 - **WHEN** the medicine had no dose scheduled in the last 14 days
 - **THEN** the section states that there are no doses in the last 14 days
 
 ### Requirement: Taken time and difference in the list
-A row for a taken dose SHALL also show the moment it was taken and the difference from the scheduled moment in minutes or hours, stating whether it was early or late. A row for a dose corrected to taken SHALL show neither, and SHALL instead say that the outcome was corrected. A row for any other corrected dose SHALL also say that it was corrected.
+A row for a taken dose SHALL also show the moment it was taken and the difference from the scheduled moment, stating whether it was early or late. The difference SHALL be the whole number of minutes between the two moments, rounded down. Under 1 minute SHALL be stated as "on time", with no early or late. From 1 up to 59 minutes SHALL be stated in minutes, for example "25 minutes late". 60 minutes or more SHALL be stated in hours and minutes, omitting the minutes when they are zero, for example "1 hour 30 minutes early" or "2 hours late". Units SHALL use the locale's plural forms. A row for a dose corrected to taken SHALL show neither, and SHALL instead say that the outcome was corrected. A row for any other corrected dose SHALL also say that it was corrected.
 
 #### Scenario: Taken late
 - **WHEN** a dose scheduled at 08:00 was taken at 08:25
 - **THEN** its row shows that it was taken at 08:25, 25 minutes late
+
+#### Scenario: Taken on time
+- **WHEN** a dose scheduled at 08:00 was taken at 08:00:40
+- **THEN** its row shows that it was taken at 08:00, on time, with no early or late
+
+#### Scenario: More than an hour early
+- **WHEN** a dose scheduled at 10:00 was taken at 08:29:30
+- **THEN** its row shows that it was taken at 08:29, 1 hour 30 minutes early
+
+#### Scenario: Restored from a backup
+- **WHEN** a dose that had been corrected to taken is restored from a backup
+- **THEN** its row shows it taken at its scheduled time, on time, without saying it was corrected
 
 #### Scenario: Corrected to taken
 - **WHEN** a missed dose was corrected to taken

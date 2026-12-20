@@ -36,6 +36,7 @@ import nl.hexmaster.pillsner.domain.model.MedicationId
 import nl.hexmaster.pillsner.domain.model.Prescriber
 import nl.hexmaster.pillsner.domain.model.Quantity
 import nl.hexmaster.pillsner.ui.PillsnerApp
+import nl.hexmaster.pillsner.ui.notificationPermissionGranted
 import nl.hexmaster.pillsner.ui.medicines.history.MedicineHistoryTestTags
 import nl.hexmaster.pillsner.ui.navigation.NavigationTestTags
 import nl.hexmaster.pillsner.ui.theme.PillsnerTheme
@@ -55,7 +56,10 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class MedicineHistoryNavigationTest {
 
-    @get:Rule
+    @get:Rule(order = 0)
+    val notificationPermission = notificationPermissionGranted()
+
+    @get:Rule(order = 1)
     val composeRule = createAndroidComposeRule<FragmentActivity>()
 
     private val amsterdam: ZoneId = ZoneId.of("Europe/Amsterdam")

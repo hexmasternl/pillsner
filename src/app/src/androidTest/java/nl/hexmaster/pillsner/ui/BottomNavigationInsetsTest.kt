@@ -72,7 +72,10 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class BottomNavigationInsetsTest {
 
-    @get:Rule
+    @get:Rule(order = 0)
+    val notificationPermission = notificationPermissionGranted()
+
+    @get:Rule(order = 1)
     val host = EdgeToEdgeHost(FragmentActivity::class.java)
 
     private val composeRule get() = host.composeRule
@@ -194,7 +197,7 @@ class BottomNavigationInsetsTest {
             activity,
             medicationRepository = RoomMedicationRepository(database.medicationDao()),
             doseRepository = RoomDoseRepository(database.doseDao()),
-            stockBatchRepository = RoomStockBatchRepository(database.stockBatchDao()),
+            stockBatchRepository = RoomStockBatchRepository(database.stockBatchDao(), database.stockDrawDao()),
         )
         runBlocking { container.seed() }
         val appLockViewModel =

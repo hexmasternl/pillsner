@@ -38,6 +38,10 @@ params:
     - question: "What is the difference between a skipped dose and a missed one?"
       answer:
         - "A skipped dose is one you deliberately answered with Not going to. A missed dose is one you never answered, which becomes missed when the next dose is due or 24 hours later, whichever comes first."
+    - question: "I gave the wrong answer for a dose. Can I change it?"
+      answer:
+        - "Yes, for doses from the last 14 days. Open the medicine, choose Usage history from its menu and tap the dose under Recent doses. Choose I took it or I didn't take it and tap Save."
+        - "I took it records the dose as taken at its scheduled time; I didn't take it records it as skipped. If you track stock, Pillsner puts back or takes off the tablets to match. The dose is marked as corrected so the history stays honest."
     - question: "Does Pillsner track stock or remind me to order a repeat prescription?"
       answer:
         - "It tracks stock, if you want it to. Add stock to a medicine and Pillsner deducts every dose you take, starting with the batch that expires first. When what is left will not last the coming week, it warns you, so you can arrange a repeat prescription in time."

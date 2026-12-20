@@ -102,6 +102,28 @@ class InMemoryDoseRepository(initial: List<Dose> = emptyList()) : DoseRepository
         update(id) { it.copy(intake = Intake(outcome, at), snoozedUntil = null) }
     }
 
+    override suspend fun correctIntake(
+        id: DoseId,
+        expected: IntakeOutcome,
+        outcome: IntakeOutcome,
+        recordedAt: Instant,
+        correctedAt: Instant,
+    ): Boolean {
+        var changed = false
+        doses.update { current ->
+            changed = false
+            current.map { dose ->
+                if (dose.id == id && dose.intake?.outcome == expected) {
+                    changed = true
+                    dose.copy(intake = Intake(outcome, recordedAt, correctedAt))
+                } else {
+                    dose
+                }
+            }
+        }
+        return changed
+    }
+
     override suspend fun setSnooze(id: DoseId, until: Instant?) {
         // A snooze is an acknowledgement, so it also puts the repeat sequence back to the start.
         update(id) { it.copy(snoozedUntil = until, reminderCount = 0) }

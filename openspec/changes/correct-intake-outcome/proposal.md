@@ -3,6 +3,7 @@
 ## Why
 
 **GitHub Issue:** #112 (https://github.com/hexmasternl/pillsner/issues/112)
+**Pull Request:** #124 (https://github.com/hexmasternl/pillsner/pull/124)
 
 A reminder is answered with one tap, and a tap can land on the wrong button. Today the first answer is final: the dose detail screen stops offering answers once a dose has an outcome, and the Usage history screen is read-only. A mis-tap therefore leaves a record that contradicts what really happened, and it skews the adherence figures, the stock count and anything shared from them. A missed dose the user did take, but forgot to confirm, has the same problem.
 
@@ -31,6 +32,8 @@ A reminder is answered with one tap, and a tap can land on the wrong button. Tod
   - It gains the Recent doses list and the correction sheet.
   - The timing-accuracy chart excludes doses corrected to taken.
   - The chart value-axis requirement no longer says the screen is read-only.
+  - The timing chart's accessibility counts and announces only doses with a real taken time.
+- `dose-records`: the Dose record model's `Intake` gains an optional corrected moment, and a dose corrected to taken records its scheduled moment rather than an observed taken time.
 
 ## Impact
 

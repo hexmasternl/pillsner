@@ -6,6 +6,7 @@ import nl.hexmaster.pillsner.domain.model.DoseUnit
 import nl.hexmaster.pillsner.domain.model.MedicationId
 import nl.hexmaster.pillsner.domain.model.StockBatch
 import nl.hexmaster.pillsner.domain.model.StockBatchId
+import nl.hexmaster.pillsner.domain.repository.BatchDraw
 import nl.hexmaster.pillsner.domain.repository.BatchRemainingUpdate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -335,5 +336,66 @@ class FefoConsumptionTest {
         val result = consumeFefo(listOf(batch(1, "0", "2027-01-01")), BigDecimal.ONE)
 
         assertNull(result.firstDrawn)
+    }
+
+    // --- What each batch gave (intake-correction, "Taking a dose records what it drew") -------
+
+    @Test
+    fun `a dose spanning two batches reports one draw from each`() {
+        val batches = listOf(batch(1, "1", "2027-01-01"), batch(2, "30", "2027-06-01"))
+
+        val result = consumeFefo(batches, BigDecimal("2"))
+
+        assertEquals(
+            listOf(
+                BatchDraw(StockBatchId(1), BigDecimal("1"), DoseUnit.TABLET),
+                BatchDraw(StockBatchId(2), BigDecimal("1"), DoseUnit.TABLET),
+            ),
+            result.draws,
+        )
+    }
+
+    @Test
+    fun `a whole-pill round-up is drawn as the whole pill`() {
+        val batches = listOf(batch(1, "50", "2027-01-01", strengthPerUnit = "50"))
+
+        val result = consumeFefo(batches, BigDecimal("40"))
+
+        assertEquals(listOf(BatchDraw(StockBatchId(1), BigDecimal("1"), DoseUnit.TABLET)), result.draws)
+    }
+
+    @Test
+    fun `an exact fit draws only from the exact-fit batch`() {
+        val larger = batch(1, "50", "2027-01-01", strengthPerUnit = "500")
+        val exact = batch(2, "30", "2027-06-01", strengthPerUnit = "40")
+
+        val result = consumeFefo(listOf(larger, exact), BigDecimal("40"))
+
+        assertEquals(listOf(BatchDraw(StockBatchId(2), BigDecimal("1"), DoseUnit.TABLET)), result.draws)
+    }
+
+    @Test
+    fun `a shortfall draws only what the batches had`() {
+        val batches = listOf(batch(1, "1", "2027-01-01", strengthPerUnit = "20"))
+
+        val result = consumeFefo(batches, BigDecimal("50"))
+
+        assertEquals(listOf(BatchDraw(StockBatchId(1), BigDecimal("1"), DoseUnit.TABLET)), result.draws)
+    }
+
+    @Test
+    fun `a continuous batch draws in its own unit`() {
+        val batches = listOf(batch(1, "100", "2027-01-01", strengthPerUnit = "2", unit = DoseUnit.MILLILITRE))
+
+        val result = consumeFefo(batches, BigDecimal("5"))
+
+        assertEquals(listOf(BatchDraw(StockBatchId(1), BigDecimal("2.5"), DoseUnit.MILLILITRE)), result.draws)
+    }
+
+    @Test
+    fun `a batch at zero gives nothing and records no draw`() {
+        val result = consumeFefo(listOf(batch(1, "0", "2027-01-01")), BigDecimal.ONE)
+
+        assertTrue(result.draws.isEmpty())
     }
 }

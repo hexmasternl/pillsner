@@ -38,6 +38,10 @@ params:
     - question: "Quelle est la différence entre une prise passée et une prise manquée ?"
       answer:
         - "Une prise passée est une prise à laquelle vous avez délibérément répondu par Je ne vais pas le prendre. Une prise manquée est une prise à laquelle vous n'avez jamais répondu, et qui devient manquée lorsque la prise suivante est due ou 24 heures plus tard, selon ce qui arrive en premier."
+    - question: "J'ai donné la mauvaise réponse pour une prise. Puis-je la modifier ?"
+      answer:
+        - "Oui, pour les prises des 14 derniers jours. Ouvrez le médicament, choisissez Historique d'utilisation dans son menu et touchez la prise sous Doses récentes. Choisissez Je l'ai pris ou Je ne l'ai pas pris, puis touchez Enregistrer."
+        - "Je l'ai pris enregistre la prise comme effectuée à son heure prévue ; Je ne l'ai pas pris l'enregistre comme passée. Si vous suivez votre stock, Pillsner remet ou retire les comprimés en conséquence. La prise est marquée comme corrigée, pour que l'historique reste honnête."
     - question: "Pillsner suit-elle le stock ou me rappelle-t-elle de renouveler une ordonnance ?"
       answer:
         - "Elle suit le stock, si vous le souhaitez. Ajoutez du stock à un médicament et Pillsner déduit chaque prise, en commençant par le lot qui expire le premier. Quand ce qu'il reste ne suffira pas pour la semaine à venir, elle vous prévient, pour que vous puissiez faire renouveler votre ordonnance à temps."

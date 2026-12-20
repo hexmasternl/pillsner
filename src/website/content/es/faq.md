@@ -38,6 +38,10 @@ params:
     - question: "¿Cuál es la diferencia entre una toma omitida y una perdida?"
       answer:
         - "Una toma omitida es una que respondiste a propósito con No la voy a tomar. Una toma perdida es una que nunca respondiste, que pasa a estar perdida cuando toca la siguiente toma o 24 horas después, lo que ocurra primero."
+    - question: "Di la respuesta equivocada para una toma. ¿Puedo cambiarla?"
+      answer:
+        - "Sí, para las tomas de los últimos 14 días. Abre el medicamento, elige Historial de uso en su menú y toca la toma en Dosis recientes. Elige Ya la tomé o No la tomé y toca Guardar."
+        - "Ya la tomé registra la toma como hecha a su hora prevista; No la tomé la registra como omitida. Si controlas las existencias, Pillsner devuelve o descuenta los comprimidos para que cuadren. La toma queda marcada como corregida, para que el historial siga siendo honesto."
     - question: "¿Controla Pillsner las existencias o me recuerda pedir una receta de repetición?"
       answer:
         - "Controla las existencias, si quieres. Añade existencias a un medicamento y Pillsner descuenta cada toma, empezando por el lote que caduca antes. Cuando lo que queda no llegue para la próxima semana, te avisa, para que puedas pedir a tiempo una receta de repetición."
